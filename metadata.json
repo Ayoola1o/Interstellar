@@ -1,0 +1,6 @@
+{
+  "name": "The Life of the Sun",
+  "description": "Scroll across ten billion years and watch the Sun be born, swell and fade.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

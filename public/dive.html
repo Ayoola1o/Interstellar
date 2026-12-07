@@ -1,0 +1,1171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SpaceEdu — Planet Deep Dive</title>
+<link rel="icon" type="image/png" href="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700&family=Poppins:wght@500;600&family=Prata&display=swap" rel="stylesheet">
+<script>(function(){try{if(!window.matchMedia||!matchMedia('(prefers-reduced-motion: reduce)').matches){document.documentElement.classList.add('anim');}}catch(e){}})();</script>
+<style>
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0 }
+
+:root{
+  --font-serif:'Prata', Georgia, serif;
+  --font-body:'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-logo:'Poppins', sans-serif;
+  --dw:1353; --dh:1163; --gutter:25;
+  --u:max(min(.72px, calc(100vh / 700)), min(calc(100vw / 1353), calc(100vh / 1163)));
+  --dh-px:calc(1163 * var(--u));
+  --vshift:calc(max(0px, (100vh - var(--dh-px))) * .42);
+  --ink:#ffffff; --cyan:#79dce8; --cyan-logo:#5fd0e1;
+  --rule:rgba(255,255,255,.23); --btn-ink:#071227;
+}
+@supports (height:100dvh){
+  :root{
+    --u:max(min(.72px, calc(100dvh / 700)), min(calc(100vw / 1353), calc(100dvh / 1163)));
+    --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .42);
+  }
+}
+html,body{height:100%}
+body{background:#04101f; color:var(--ink); font-family:var(--font-body);
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+  text-rendering:geometricPrecision; overflow:hidden}
+
+.stage{position:fixed; inset:0; overflow:hidden; isolation:isolate}
+.sky{position:absolute; inset:0; z-index:0;
+  background-image:url('https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_508c64b8-a31e-4290-bdfc-1187df70e0a6.png');
+  background-size:cover; background-position:center; background-repeat:no-repeat}
+.ui{position:absolute; inset:0; z-index:3}
+.inspect-scrim{position:absolute; inset:0; z-index:2; pointer-events:none; opacity:0;
+  background:radial-gradient(circle at 72% 52%, rgba(4,14,30,.22) 0%, rgba(4,12,26,.74) 48%, rgba(3,9,20,.92) 100%);
+  transition:opacity .55s cubic-bezier(.16,1,.3,1)}
+.stage.is-inspecting .inspect-scrim{opacity:1}
+
+/* BACKDROP */
+.sky video{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+  display:block; opacity:0; transition:opacity .22s linear}
+.sky video.is-active{opacity:1}
+@media (prefers-reduced-motion:reduce){ .sky video{display:none} }
+
+/* ORBITAL ANIMATIONS AROUND PLANETS */
+@keyframes orbit-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes orbit-spin-rev{from{transform:rotate(360deg)}to{transform:rotate(0deg)}}
+@keyframes planet-turn{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes arc-travel{from{stroke-dashoffset:0}to{stroke-dashoffset:-1000}}
+@keyframes arc-travel-rev{from{stroke-dashoffset:0}to{stroke-dashoffset:1000}}
+@keyframes planet-arc-l{0%{opacity:.35;transform:translate3d(calc(-24 * var(--u)),calc(12 * var(--u)),0) scale(.92)}100%{opacity:1;transform:none}}
+@keyframes planet-arc-r{0%{opacity:.35;transform:translate3d(calc(24 * var(--u)),calc(12 * var(--u)),0) scale(.92)}100%{opacity:1;transform:none}}
+@keyframes copy-orbit-l{0%{opacity:0;transform:translate3d(calc(-26 * var(--u)),0,0)}100%{opacity:1;transform:none}}
+@keyframes copy-orbit-r{0%{opacity:0;transform:translate3d(calc(26 * var(--u)),0,0)}100%{opacity:1;transform:none}}
+
+/* FEATURED PLANET AMBIENT ORBIT RING */
+.orbit-stage{position:absolute; inset:0; z-index:1; pointer-events:none; display:flex;
+  align-items:center; justify-content:center; overflow:hidden;
+  transform:translateY(var(--vshift));
+  transition:opacity .55s cubic-bezier(.16,1,.3,1), transform .7s cubic-bezier(.16,1,.3,1)}
+.stage.is-inspecting .orbit-stage{opacity:.24; transform:translate3d(16%, var(--vshift), 0) scale(.86)}
+.orbit-stage svg{width:calc(1220 * var(--u)); max-width:none; height:auto; overflow:visible;
+  opacity:.72; transition:transform .75s cubic-bezier(.16,1,.3,1), opacity .45s ease}
+.orbit-stage.sweep-l svg{transform:rotate(-8deg) scale(1.035); opacity:.95}
+.orbit-stage.sweep-r svg{transform:rotate(8deg) scale(1.035); opacity:.95}
+.orbit-track{fill:none; stroke:rgba(121,220,232,.14); stroke-width:1.1}
+.orbit-track-outer{fill:none; stroke:rgba(255,255,255,.08); stroke-width:.9}
+.orbit-glint{fill:none; stroke:url(#orbit-grad); stroke-width:2.2; stroke-linecap:round;
+  stroke-dasharray:120 880; animation:arc-travel 15s linear infinite}
+.orbit-glint-2{fill:none; stroke:url(#orbit-grad-soft); stroke-width:1.4; stroke-linecap:round;
+  stroke-dasharray:85 915; animation:arc-travel-rev 22s linear infinite}
+
+/* SIDE PLANET SLOTS */
+.planet{position:absolute; z-index:-1; padding:0; border:0; background:none;
+  -webkit-appearance:none; appearance:none; line-height:0; cursor:pointer;
+  pointer-events:auto;
+  transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.planet::before,
+.planet::after{content:""; position:absolute; pointer-events:none; border-radius:50%}
+.planet::before{inset:calc(-11 * var(--u));
+  background:conic-gradient(from 0deg, transparent 0deg 210deg, rgba(121,220,232,.18) 265deg, rgba(121,220,232,.88) 344deg, #ffffff 358deg, transparent 360deg);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - max(1.5px, calc(2 * var(--u)))), #000 calc(100% - max(1px, calc(1.2 * var(--u)))));
+  mask:radial-gradient(farthest-side, transparent calc(100% - max(1.5px, calc(2 * var(--u)))), #000 calc(100% - max(1px, calc(1.2 * var(--u)))));
+  animation:orbit-spin 7.5s linear infinite; opacity:.86; transition:opacity .35s ease}
+.planet::after{inset:calc(-20 * var(--u));
+  border:max(1px, calc(1 * var(--u))) solid rgba(121,220,232,.16);
+  border-top-color:rgba(121,220,232,.56); border-right-color:rgba(255,255,255,.28);
+  animation:orbit-spin-rev 14s linear infinite; opacity:.74; transition:opacity .35s ease}
+.planet-r::before{animation:orbit-spin-rev 8.5s linear infinite}
+.planet-r::after{animation:orbit-spin 15s linear infinite}
+.planet:hover::before{opacity:1; animation-duration:3.2s}
+.planet:hover::after{opacity:1}
+.planet img{display:none; width:100%; height:auto; border-radius:50%}
+.planet img.is-shown{display:block; animation:planet-turn 56s linear infinite}
+.planet-r img.is-shown{animation-direction:reverse}
+.planet.orbit-in-l{animation:planet-arc-l .55s cubic-bezier(.16,1,.3,1) both}
+.planet.orbit-in-r{animation:planet-arc-r .55s cubic-bezier(.16,1,.3,1) both}
+.copy-orbit-l{animation:copy-orbit-l .48s cubic-bezier(.16,1,.3,1) both}
+.copy-orbit-r{animation:copy-orbit-r .48s cubic-bezier(.16,1,.3,1) both}
+.planet:hover{transform:scale(1.045)}
+.planet:active{transform:scale(.99)}
+.planet-l{width:calc(143 * var(--u)); left:calc(-69.5 * var(--u)); top:calc(-38.3 * var(--u))}
+.planet-r{width:calc(143 * var(--u)); right:calc(-64.7 * var(--u)); top:calc(-40.6 * var(--u))}
+@media (prefers-reduced-motion:reduce){
+  .planet,.orbit-stage svg{transition:none}
+  .planet:hover,.planet:active{transform:none}
+  .planet::before,.planet::after,.planet img.is-shown,
+  .orbit-glint,.orbit-glint-2,.planet.orbit-in-l,.planet.orbit-in-r,
+  .copy-orbit-l,.copy-orbit-r{animation:none}
+}
+
+/* LAYOUT */
+.copy{position:absolute; inset:0; z-index:2; transform:translateY(var(--vshift)); pointer-events:none;
+  transition:opacity .42s cubic-bezier(.16,1,.3,1), transform .55s cubic-bezier(.16,1,.3,1)}
+.stage.is-inspecting .copy{opacity:0; transform:translateY(calc(var(--vshift) + 20px)) scale(.97); pointer-events:none}
+.stage.is-inspecting .copy a,.stage.is-inspecting .copy button{pointer-events:none}
+.copy a{pointer-events:auto}
+.col{position:absolute; left:0; right:calc(var(--gutter) * var(--u)); text-align:center}
+
+/* NAV */
+.navbar{position:absolute; top:0; left:0; right:0; z-index:10; height:calc(88 * var(--u))}
+.navbar::after{content:""; position:absolute; left:calc(25 * var(--u));
+  right:calc(49 * var(--u)); top:calc(86 * var(--u)); height:calc(2 * var(--u));
+  background:var(--rule)}
+.navrow{position:absolute; left:calc(25 * var(--u)); right:calc(49 * var(--u)); top:0;
+  height:calc(86 * var(--u)); display:flex; align-items:center; justify-content:space-between}
+.logo{font-family:var(--font-logo); font-weight:600; font-size:calc(18.4 * var(--u));
+  letter-spacing:calc(-0.15 * var(--u)); line-height:1; color:#fff; text-decoration:none;
+  white-space:nowrap; position:relative; top:calc(-1 * var(--u))}
+.logo i{font-style:normal; color:var(--cyan-logo)}
+.burger{display:none; position:relative; width:calc(46 * var(--u)); height:calc(46 * var(--u));
+  padding:0; border:0; background:none; cursor:pointer; flex-direction:column;
+  align-items:center; justify-content:center; gap:calc(6 * var(--u)); flex:none}
+.burger span{display:block; width:calc(24 * var(--u)); height:calc(2 * var(--u));
+  border-radius:calc(2 * var(--u)); background:#fff;
+  transition:transform .28s cubic-bezier(.4,0,.2,1), opacity .18s linear}
+.navrow[data-open="true"] .burger span:nth-child(1){transform:translateY(calc(8 * var(--u))) rotate(45deg)}
+.navrow[data-open="true"] .burger span:nth-child(2){opacity:0}
+.navrow[data-open="true"] .burger span:nth-child(3){transform:translateY(calc(-8 * var(--u))) rotate(-45deg)}
+.links{display:flex; align-items:center}
+.links a{position:relative; display:flex; align-items:center; height:calc(86 * var(--u));
+  font-size:calc(18.4 * var(--u)); font-weight:400; line-height:1; color:#fff;
+  text-decoration:none; padding:0 calc(17.5 * var(--u));
+  letter-spacing:calc(-1 * var(--u)); white-space:nowrap}
+.links a[aria-current="page"]::after{content:""; position:absolute; left:0; right:0;
+  top:calc(83.5 * var(--u)); height:calc(4 * var(--u)); background:var(--cyan);
+  border-radius:calc(1 * var(--u))}
+.links a:nth-child(3){letter-spacing:calc(-1.75 * var(--u))}
+.links a:nth-child(2){margin-left:calc(24 * var(--u))}
+.links a:nth-child(3){margin-left:calc(26 * var(--u))}
+.links a:nth-child(4){margin-left:calc(27 * var(--u))}
+.links a.enroll{margin-left:calc(28.5 * var(--u)); width:calc(107 * var(--u));
+  height:calc(38 * var(--u)); border-radius:calc(19 * var(--u)); display:flex;
+  align-items:center; justify-content:center; font-size:calc(17 * var(--u));
+  font-weight:600; letter-spacing:calc(-0.75 * var(--u)); line-height:1;
+  color:var(--btn-ink); text-decoration:none; padding-top:calc(2 * var(--u));
+  background:linear-gradient(180deg,#ffffff 0%,#d8ecfe 9%,#dceefe 72%,#f4f9ff 100%);
+  box-shadow:0 calc(3 * var(--u)) calc(14 * var(--u)) rgba(255,255,255,.22),
+             inset 0 0 0 calc(1.5 * var(--u)) rgba(255,255,255,.92);
+  flex:none}
+
+/* HERO COPY */
+.eyebrow{top:calc(188.8 * var(--u)); font-size:calc(30.45 * var(--u)); font-weight:500;
+  line-height:1; letter-spacing:calc(4 * var(--u)); text-indent:calc(4 * var(--u)); color:#fff}
+h1.title{top:calc(268 * var(--u)); font-family:var(--font-serif); font-weight:400;
+  font-size:calc(112.4 * var(--u)); line-height:1; letter-spacing:calc(2 * var(--u));
+  text-indent:calc(2 * var(--u)); color:#fff}
+.rule{top:calc(405.5 * var(--u)); height:calc(5 * var(--u)); font-size:0; line-height:0;
+  padding-right:calc(2 * var(--u))}
+.rule span{display:inline-block; vertical-align:top; width:calc(100 * var(--u));
+  height:100%; border-radius:calc(2.5 * var(--u)); background:var(--cyan)}
+p.lede{top:calc(433.2 * var(--u)); font-size:calc(18.36 * var(--u)); font-weight:400;
+  line-height:calc(30 * var(--u)); color:rgba(255,255,255,.95)}
+
+/* CTA ROW */
+.cta{top:calc(597 * var(--u)); height:calc(66 * var(--u)); isolation:isolate}
+.cta a{display:inline-flex; align-items:center; justify-content:center;
+  width:calc(216 * var(--u)); height:calc(66 * var(--u)); border-radius:calc(33 * var(--u));
+  font-size:calc(17 * var(--u)); font-weight:700; letter-spacing:0; text-indent:0;
+  line-height:1; color:var(--btn-ink); text-decoration:none; padding-top:calc(2 * var(--u));
+  background:linear-gradient(180deg,#ffffff 0%,#d6e8f8 4%,#d9ecfe 72%,#ffffff 100%);
+  box-shadow:0 calc(10 * var(--u)) calc(18 * var(--u)) calc(-8 * var(--u)) rgba(255,255,255,.50),
+             0 0 calc(26 * var(--u)) rgba(255,255,255,.18),
+             inset 0 0 0 calc(2 * var(--u)) rgba(255,255,255,.9)}
+.label{position:absolute; top:calc(33 * var(--u)); font-family:var(--font-serif);
+  font-weight:400; font-size:calc(17.8 * var(--u)); letter-spacing:calc(4.6 * var(--u));
+  line-height:1; color:#fff; white-space:nowrap}
+.label.label-l{left:calc(111 * var(--u))}
+.label.label-r{right:calc(104 * var(--u))}
+
+/* SCROLL CONTROL */
+.scroll{position:absolute; z-index:4; left:50%;
+  margin-left:calc((-48 - (var(--gutter) / 2)) * var(--u)); bottom:calc(68 * var(--u));
+  width:calc(96 * var(--u)); height:calc(96 * var(--u)); border-radius:50%;
+  background:rgba(24,30,42,.70); -webkit-backdrop-filter:blur(calc(6 * var(--u)));
+  backdrop-filter:blur(calc(6 * var(--u))); border:0; display:flex; align-items:center;
+  justify-content:center; cursor:pointer;
+  transition:opacity .35s cubic-bezier(.16,1,.3,1), transform .4s cubic-bezier(.16,1,.3,1)}
+.stage.is-inspecting .scroll{opacity:0; transform:translateY(16px) scale(.92); pointer-events:none}
+.scroll svg{width:calc(20 * var(--u)); height:calc(25 * var(--u)); display:block}
+
+/* FOCUS */
+.scroll:focus-visible,.links a:focus-visible,.enroll:focus-visible,
+.cta a:focus-visible,.logo:focus-visible,.inspect-back:focus-visible,
+.planet-tab:focus-visible,.pin:focus-visible,.pin-step:focus-visible,.inspect-home:focus-visible{
+  outline:2px solid var(--cyan); outline-offset:3px}
+.planet:focus-visible{outline:calc(2 * var(--u)) solid var(--cyan);
+  outline-offset:calc(6 * var(--u)); border-radius:50%}
+
+/* =========================================================================
+   INTERACTIVE PLANET INSPECTION VIEW (DESKTOP: RIGHT PLANET, MOBILE: TOP PLANET)
+   ========================================================================= */
+.inspect{position:absolute; top:calc(88 * var(--u)); left:0; right:0; bottom:0; z-index:5;
+  overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch;
+  opacity:0; visibility:hidden; pointer-events:none;
+  transition:opacity .45s cubic-bezier(.16,1,.3,1), visibility .45s cubic-bezier(.16,1,.3,1)}
+.stage.is-inspecting .inspect{opacity:1; visibility:visible; pointer-events:auto}
+
+.inspect-inner{width:min(1320px, 100%); min-height:100%; margin:0 auto;
+  padding:clamp(22px, 3.2vh, 40px) clamp(20px, 3.4vw, 48px) clamp(28px, 4vh, 48px);
+  display:grid; grid-template-columns:minmax(0, 1.04fr) minmax(0, .96fr);
+  grid-template-areas:"details visual"; align-items:center;
+  gap:clamp(28px, 4vw, 64px)}
+
+/* LEFT COLUMN ON DESKTOP / BELOW PLANET ON MOBILE */
+.inspect-details{grid-area:details; display:flex; flex-direction:column; gap:20px;
+  transform:translate3d(-28px, 0, 0); opacity:0;
+  transition:transform .62s cubic-bezier(.16,1,.3,1) .06s, opacity .48s cubic-bezier(.16,1,.3,1) .06s}
+.stage.is-inspecting .inspect-details{transform:none; opacity:1}
+
+.inspect-bar{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px}
+.inspect-back{display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:0 14px;
+  border:1px solid rgba(255,255,255,.22); border-radius:6px; background:rgba(7,18,39,.65);
+  color:#fff; font:500 13.5px/1 var(--font-body); cursor:pointer; white-space:nowrap;
+  transition:border-color .18s ease, color .18s ease, background-color .18s ease}
+.inspect-back:hover{border-color:var(--cyan); color:var(--cyan); background:rgba(121,220,232,.08)}
+
+.planet-tabs{display:inline-flex; align-items:center; gap:4px; padding:4px;
+  border-radius:8px; background:rgba(7,18,39,.72); border:1px solid rgba(255,255,255,.14)}
+.planet-tab{min-height:34px; padding:0 14px; border:0; border-radius:5px; background:transparent;
+  color:rgba(255,255,255,.68); font:500 13px/1 var(--font-body); cursor:pointer; white-space:nowrap;
+  transition:background-color .18s ease, color .18s ease}
+.planet-tab:hover{color:#fff}
+.planet-tab[aria-selected="true"]{background:rgba(121,220,232,.18); color:#fff}
+
+.inspect-head{display:flex; flex-direction:column; gap:10px}
+.inspect-meta{font-size:13px; color:rgba(121,220,232,.9); letter-spacing:.03em; font-variant-numeric:tabular-nums}
+.inspect-title{font-family:var(--font-serif); font-weight:400;
+  font-size:clamp(38px, 4.4vw, 62px); line-height:1.02; letter-spacing:.04em; color:#fff}
+.inspect-rule{width:64px; height:3px; border-radius:2px; background:var(--cyan)}
+.inspect-summary{font-size:15.5px; line-height:1.65; color:rgba(255,255,255,.84); max-width:58ch}
+
+/* SELECTED SURFACE PIN DETAIL PANEL */
+.pin-readout{padding:18px 20px; border-radius:10px;
+  background:rgba(7,18,39,.78); border:1px solid rgba(121,220,232,.26);
+  display:flex; flex-direction:column; gap:10px}
+.pin-readout-top{display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:8px 16px}
+.pin-readout-meta{font-size:12.5px; color:rgba(121,220,232,.92); font-variant-numeric:tabular-nums}
+.pin-readout-metric{font-size:13.5px; font-weight:600; color:#fff; font-variant-numeric:tabular-nums}
+.pin-readout-title{font-family:var(--font-serif); font-weight:400; font-size:clamp(20px, 2vw, 24px);
+  line-height:1.2; color:#fff}
+.pin-readout-desc{font-size:14.5px; line-height:1.6; color:rgba(255,255,255,.8)}
+.pin-readout-nav{margin-top:4px; padding-top:12px; border-top:1px solid rgba(255,255,255,.1);
+  display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+.pin-steps{display:flex; align-items:center; gap:6px}
+.pin-step{min-width:36px; min-height:36px; padding:0 10px; border-radius:6px;
+  border:1px solid rgba(255,255,255,.16); background:transparent; color:rgba(255,255,255,.72);
+  font:600 12.5px/1 var(--font-body); font-variant-numeric:tabular-nums; cursor:pointer;
+  transition:border-color .16s ease, background-color .16s ease, color .16s ease}
+.pin-step:hover{border-color:rgba(121,220,232,.6); color:#fff}
+.pin-step[aria-pressed="true"]{background:var(--cyan); border-color:var(--cyan); color:var(--btn-ink)}
+.pin-hint{font-size:12.5px; color:rgba(255,255,255,.52)}
+
+/* PLANETARY TELEMETRY GRID */
+.inspect-stats{display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:14px 22px}
+.inspect-stat{padding-top:10px; border-top:1px solid rgba(255,255,255,.14)}
+.inspect-stat dt{font-size:12px; color:rgba(255,255,255,.54)}
+.inspect-stat dd{margin-top:4px; font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; color:#fff}
+
+.inspect-footer{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;
+  padding-top:4px}
+.inspect-home{display:inline-flex; align-items:center; gap:6px; min-height:40px;
+  color:rgba(255,255,255,.76); text-decoration:none; font-size:13.5px; font-weight:500;
+  border-bottom:1px solid rgba(255,255,255,.22); transition:color .18s ease, border-color .18s ease}
+.inspect-home:hover{color:var(--cyan); border-color:var(--cyan)}
+.inspect-kbd{font-size:12.5px; color:rgba(255,255,255,.45)}
+
+/* RIGHT COLUMN ON DESKTOP / TOP ON MOBILE: DOCKED PLANET + SURFACE PINS */
+.inspect-visual{grid-area:visual; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  position:relative; transform:translate3d(-12%, 18px, 0) scale(.88); opacity:0;
+  transition:transform .72s cubic-bezier(.16,1,.3,1), opacity .52s cubic-bezier(.16,1,.3,1)}
+.stage.is-inspecting .inspect-visual{transform:none; opacity:1}
+
+.orb-stage{position:relative; width:min(470px, 41vw, 60vh); aspect-ratio:1 / 1;
+  display:flex; align-items:center; justify-content:center}
+.orb-stage::before,.orb-stage::after{content:""; position:absolute; border-radius:50%; pointer-events:none}
+.orb-stage::before{inset:-18px;
+  background:conic-gradient(from 0deg, transparent 0deg 225deg, rgba(121,220,232,.18) 280deg, rgba(121,220,232,.8) 348deg, #fff 359deg, transparent 360deg);
+  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 1.8px), #000 calc(100% - 1px));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 1.8px), #000 calc(100% - 1px));
+  animation:orbit-spin 16s linear infinite; opacity:.8}
+.orb-stage::after{inset:-34px; border:1px solid rgba(121,220,232,.14);
+  border-top-color:rgba(121,220,232,.42); animation:orbit-spin-rev 28s linear infinite; opacity:.7}
+
+.orb-img{width:100%; height:100%; object-fit:contain; border-radius:50%; display:block;
+  filter:drop-shadow(0 28px 54px rgba(0,0,0,.62));
+  transition:opacity .28s ease, transform .5s cubic-bezier(.16,1,.3,1)}
+.orb-img.is-swapping{opacity:.25; transform:scale(.96) rotate(-4deg)}
+
+/* SURFACE HOTSPOT PINS */
+.pin-layer{position:absolute; inset:0; z-index:3}
+.pin{position:absolute; width:44px; height:44px; padding:0; border:0; background:none;
+  transform:translate(-50%, -50%); cursor:pointer; display:flex; align-items:center;
+  justify-content:center; color:#fff; z-index:2}
+.pin[aria-pressed="true"]{z-index:4}
+.pin-ring{position:relative; width:28px; height:28px; border-radius:50%;
+  background:rgba(4,14,30,.86); border:1.5px solid rgba(255,255,255,.85);
+  box-shadow:0 4px 14px rgba(0,0,0,.55);
+  display:flex; align-items:center; justify-content:center;
+  font:600 11px/1 var(--font-body); font-variant-numeric:tabular-nums; color:#fff;
+  transition:transform .2s cubic-bezier(.16,1,.3,1), background-color .2s ease, border-color .2s ease, color .2s ease}
+.pin-ring::after{content:""; position:absolute; inset:-6px; border-radius:50%;
+  border:1px solid rgba(121,220,232,.55); opacity:0; transform:scale(.82);
+  transition:opacity .22s ease, transform .25s cubic-bezier(.16,1,.3,1)}
+.pin:hover .pin-ring{transform:scale(1.12); border-color:var(--cyan)}
+.pin:hover .pin-ring::after{opacity:.75; transform:scale(1)}
+.pin[aria-pressed="true"] .pin-ring{background:var(--cyan); border-color:#fff; color:var(--btn-ink);
+  transform:scale(1.16); box-shadow:0 0 0 4px rgba(121,220,232,.24), 0 8px 20px rgba(0,0,0,.55)}
+.pin[aria-pressed="true"] .pin-ring::after{opacity:1; transform:scale(1.15);
+  border-color:rgba(121,220,232,.85)}
+
+/* COMPACT CALLOUT ATTACHED TO ACTIVE PIN (DESKTOP) */
+.pin-popover{position:absolute; z-index:6; width:218px; padding:11px 13px; border-radius:8px;
+  background:rgba(5,15,32,.92); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px);
+  border:1px solid rgba(121,220,232,.36); box-shadow:0 14px 32px rgba(0,0,0,.58);
+  pointer-events:none; opacity:0; transform:translateY(6px);
+  transition:opacity .2s cubic-bezier(.16,1,.3,1), transform .24s cubic-bezier(.16,1,.3,1)}
+.pin-popover.is-visible{opacity:1; transform:none}
+.pin-popover-kicker{font-size:11px; color:var(--cyan); font-variant-numeric:tabular-nums}
+.pin-popover-title{margin-top:3px; font-size:13.5px; font-weight:600; line-height:1.25; color:#fff}
+.pin-popover-metric{margin-top:4px; font-size:12px; color:rgba(255,255,255,.72); font-variant-numeric:tabular-nums}
+
+.orb-caption{margin-top:26px; font-size:12.5px; color:rgba(255,255,255,.55); text-align:center}
+
+/* RESPONSIVE INSPECTION LAYOUT: TABLET & MOBILE (PLANET ON TOP, DETAILS BELOW) */
+@media (max-width:900px){
+  .inspect-scrim{background:linear-gradient(180deg, rgba(4,12,26,.46) 0%, rgba(4,12,26,.82) 38%, rgba(3,9,20,.95) 100%)}
+  .stage.is-inspecting .orbit-stage{opacity:.18; transform:translate3d(0, -18%, 0) scale(.78)}
+  .inspect-inner{grid-template-columns:1fr; grid-template-areas:"visual" "details";
+    align-items:start; align-content:start; gap:24px;
+    padding:18px 20px 44px}
+  .inspect-visual{transform:translate3d(0, 18px, 0) scale(.92); padding-top:6px}
+  .inspect-details{transform:translate3d(0, 22px, 0)}
+  .orb-stage{width:min(310px, 74vw)}
+  .orb-stage::before{inset:-12px}
+  .orb-stage::after{inset:-22px}
+  .pin-popover{display:none}
+  .orb-caption{margin-top:18px}
+  .inspect-stats{grid-template-columns:repeat(2, minmax(0, 1fr))}
+  .inspect-kbd{display:none}
+}
+
+@media (max-width:579px){
+  .inspect{top:calc(76 * var(--u))}
+  .inspect-inner{padding:14px 16px 38px; gap:20px}
+  .orb-stage{width:min(268px, 74vw)}
+  .inspect-back,.planet-tab{min-height:40px}
+  .pin-readout{padding:15px 16px}
+}
+
+/* =========================================================================
+   RESPONSIVE — SIX TIERS IN EXACT SOURCE ORDER
+   ========================================================================= */
+
+/* A) NAV COLLAPSE */
+@media (max-width:1030px), (max-height:620px){
+  .navrow{left:calc(25 * var(--u)); right:calc(25 * var(--u))}
+  .burger{display:flex}
+  .links{position:absolute; top:calc(96 * var(--u)); right:0; z-index:5;
+    width:min(calc(324 * var(--u)), calc(100vw - 50 * var(--u)));
+    flex-direction:column; align-items:stretch; padding:calc(12 * var(--u));
+    border-radius:calc(20 * var(--u)); background:rgba(9,21,42,.84);
+    -webkit-backdrop-filter:blur(calc(18 * var(--u)));
+    backdrop-filter:blur(calc(18 * var(--u)));
+    border:calc(1 * var(--u)) solid rgba(255,255,255,.14);
+    box-shadow:0 calc(18 * var(--u)) calc(44 * var(--u)) rgba(2,8,20,.55);
+    opacity:0; visibility:hidden; transform:translateY(calc(-10 * var(--u)));
+    transition:opacity .24s ease, transform .28s cubic-bezier(.4,0,.2,1), visibility .28s}
+  .navrow[data-open="true"] .links{opacity:1; visibility:visible; transform:none}
+  .links a:nth-child(n){margin-left:0; height:auto; justify-content:flex-start;
+    padding:calc(14 * var(--u)) calc(16 * var(--u)); font-size:calc(19 * var(--u));
+    letter-spacing:calc(-.6 * var(--u))}
+  .links a + a{border-top:calc(1 * var(--u)) solid rgba(255,255,255,.08)}
+  .links a[aria-current="page"]::after{top:auto; bottom:calc(9 * var(--u));
+    left:calc(16 * var(--u)); right:auto; width:calc(26 * var(--u)); height:calc(3 * var(--u))}
+  .links a.enroll{margin:calc(14 * var(--u)) 0 calc(2 * var(--u)); width:100%;
+    height:calc(46 * var(--u)); border-radius:calc(23 * var(--u)); justify-content:center;
+    padding-top:calc(2 * var(--u)); font-size:calc(18 * var(--u));
+    letter-spacing:calc(-.4 * var(--u)); border-top:0}
+  .links a.enroll::after{content:none}
+}
+
+/* B) TABLET */
+@media (min-width:580px) and (max-width:1030px) and (min-height:621px){
+  :root{--gutter:0;
+    --u:min(max(min(.85px, calc(100vh / 780)), min(calc(100vw / 900), calc(100vh / 1163))), 1.15px);
+    --dh-px:calc(1120 * var(--u));
+    --vshift:calc(max(0px, (100vh - var(--dh-px))) * .38)}
+  @supports (height:100dvh){
+    :root{
+      --u:min(max(min(.85px, calc(100dvh / 780)), min(calc(100vw / 900), calc(100dvh / 1163))), 1.15px);
+      --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .38);
+    }
+  }
+  .navbar::after{left:calc(25 * var(--u)); right:calc(25 * var(--u))}
+  p.lede br{display:none}
+  p.lede{max-width:calc(620 * var(--u)); margin-left:auto; margin-right:auto; text-wrap:pretty}
+  .label.label-r{right:calc(116 * var(--u))}
+}
+
+/* C) PHONE */
+@media (max-width:579px), (max-height:620px){
+  :root{--gutter:0;
+    --u:max(min(.92px, calc(100vh / 620)), min(calc(100vw / 430), calc(100vh / 880)));
+    --dh-px:calc(880 * var(--u));
+    --vshift:calc(max(0px, (100vh - var(--dh-px))) * .34)}
+  @supports (height:100dvh){
+    :root{
+      --u:max(min(.92px, calc(100dvh / 620)), min(calc(100vw / 430), calc(100dvh / 880)));
+      --vshift:calc(max(0px, (100dvh - var(--dh-px))) * .34);
+    }
+  }
+  .navbar{height:calc(76 * var(--u))}
+  .navbar::after{left:calc(24 * var(--u)); right:calc(24 * var(--u)); top:calc(74 * var(--u))}
+  .navrow{left:calc(24 * var(--u)); right:calc(24 * var(--u)); height:calc(74 * var(--u))}
+  .links{top:calc(84 * var(--u))}
+  .copy{top:calc(76 * var(--u)); display:flex; flex-direction:column; align-items:center;
+    padding:calc(56 * var(--u)) calc(26 * var(--u)) 0}
+  .col{position:static; width:100%; right:auto}
+  .eyebrow{font-size:calc(20 * var(--u)); letter-spacing:calc(5 * var(--u)); text-indent:calc(5 * var(--u))}
+  h1.title{font-size:calc(86 * var(--u)); margin-top:calc(15 * var(--u))}
+  .rule{margin-top:calc(20 * var(--u)); height:calc(5 * var(--u)); padding-right:0}
+  .rule span{width:calc(84 * var(--u))}
+  p.lede{margin-top:calc(19 * var(--u)); font-size:calc(15.5 * var(--u));
+    line-height:calc(26 * var(--u)); max-width:calc(400 * var(--u)); text-wrap:balance}
+  p.lede br{display:none}
+  .cta{top:auto; margin-top:calc(32 * var(--u)); height:calc(60 * var(--u)); position:relative}
+  .cta a{width:calc(190 * var(--u)); height:calc(60 * var(--u)); border-radius:calc(30 * var(--u))}
+  .label{top:50%; transform:translateY(-50%); font-size:calc(16 * var(--u));
+    letter-spacing:calc(4 * var(--u))}
+  .label.label-l{left:calc(56 * var(--u))}
+  .label.label-r{right:calc(60 * var(--u))}
+  .planet-l{width:calc(89 * var(--u)); left:calc(-44.5 * var(--u)); top:calc(-17 * var(--u))}
+  .planet-r{width:calc(89 * var(--u)); right:calc(-44.5 * var(--u)); top:calc(-18.3 * var(--u))}
+  .scroll{width:calc(74 * var(--u)); height:calc(74 * var(--u));
+    margin-left:calc(-37 * var(--u)); bottom:calc(49 * var(--u))}
+  .scroll svg{width:calc(15.5 * var(--u)); height:calc(19.5 * var(--u))}
+}
+
+/* D) NO ROOM FOR SCROLL */
+@media (max-height:660px){ .scroll{display:none} }
+
+/* E) SHORT */
+@media (max-height:620px){
+  :root{--u:max(min(.85px, calc(100vh / 470)), min(calc(100vw / 640), calc(100vh / 560)));
+    --dh-px:calc(560 * var(--u)); --vshift:0px}
+  @supports (height:100dvh){
+    :root{--u:max(min(.85px, calc(100dvh / 470)), min(calc(100vw / 640), calc(100dvh / 560)));}
+  }
+  .copy{padding-top:calc(26 * var(--u))}
+  h1.title{font-size:calc(64 * var(--u)); margin-top:calc(8 * var(--u))}
+  .rule{margin-top:calc(12 * var(--u))}
+  p.lede{margin-top:calc(12 * var(--u))}
+  .cta{margin-top:calc(20 * var(--u))}
+  .label{top:50%; transform:translateY(-50%); font-size:calc(15 * var(--u))}
+  .label.label-l{left:calc(58 * var(--u))}
+  .label.label-r{right:calc(58 * var(--u))}
+}
+@media (min-width:821px) and (max-height:660px){ .copy{transform:none} }
+
+/* F) NARROW PHONE — DECLARED LAST */
+@media (max-width:500px){
+  .label{top:calc(100% + 34 * var(--u)); transform:none; font-size:calc(15 * var(--u))}
+  .label.label-l{left:calc(6 * var(--u))}
+  .label.label-r{right:calc(6 * var(--u))}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .links,.burger span,.copy,.scroll,.orbit-stage,.inspect-scrim,
+  .inspect,.inspect-details,.inspect-visual,.orb-img,.pin-ring,.pin-popover{transition:none}
+  .orb-stage::before,.orb-stage::after{animation:none}
+}
+
+/* =========================================================================
+   ENTRANCE ANIMATION — RUNS ONCE, THEN DELETES ITSELF
+   ========================================================================= */
+@keyframes ent-reveal{from{transform:translateY(115%)}to{transform:translateY(0)}}
+@keyframes ent-rise{from{opacity:0;transform:translateY(var(--rise,10px))}to{opacity:1;transform:none}}
+@keyframes ent-settle{from{opacity:0;transform:translateY(var(--rise,8px)) scale(.965)}to{opacity:1;transform:none}}
+@keyframes ent-draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ent-fade{from{opacity:0}to{opacity:1}}
+
+.anim{--e-expo:cubic-bezier(.16,1,.3,1); --e-quint:cubic-bezier(.22,1,.36,1);
+      --e-slow:cubic-bezier(.4,0,.2,1)}
+.ent-mask,.ent-line{display:block}
+.anim .ent-mask{overflow:hidden; padding-top:.18em; margin-top:-.18em}
+.anim .ent-line{transform:translateY(115%); will-change:transform}
+.anim .navbar::after,.anim .links a[aria-current="page"]::after,.anim .rule span{transform:scaleX(0)}
+.anim .logo,.anim .links a,.anim .burger,.anim p.lede,.anim .label,.anim .cta a,
+.anim .scroll,.anim .sky,.anim .orbit-stage{opacity:0}
+.anim .sky,.anim .orbit-stage{will-change:opacity}
+
+.anim.play .sky,.anim.play .orbit-stage{animation:ent-fade 1.6s var(--e-slow) .25s both}
+.anim.play .navbar::after{animation:ent-draw .9s var(--e-expo) .12s both}
+.anim.play .logo{--rise:calc(8 * var(--u)); animation:ent-rise .6s var(--e-quint) .20s both}
+.anim.play .links a{--rise:calc(8 * var(--u)); animation:ent-rise .55s var(--e-quint) both}
+.anim.play .links a:nth-child(1){animation-delay:.26s}
+.anim.play .links a:nth-child(2){animation-delay:.31s}
+.anim.play .links a:nth-child(3){animation-delay:.36s}
+.anim.play .links a:nth-child(4){animation-delay:.41s}
+.anim.play .links a.enroll,
+.anim.play .burger{--rise:calc(8 * var(--u)); animation:ent-settle .6s var(--e-quint) .46s both}
+.anim.play .links a[aria-current]::after{animation:ent-draw .55s var(--e-expo) .60s both}
+.anim.play .eyebrow .ent-line{animation:ent-reveal .75s var(--e-expo) .30s both}
+.anim.play h1.title .ent-line{animation:ent-reveal .95s var(--e-expo) .44s both}
+.anim.play .rule span{animation:ent-draw .65s var(--e-expo) .78s both}
+.anim.play p.lede{--rise:calc(12 * var(--u)); animation:ent-rise .7s var(--e-quint) .86s both}
+.anim.play .label.label-l{--rise:calc(8 * var(--u)); animation:ent-rise .6s var(--e-quint) 1.04s both}
+.anim.play .label.label-r{--rise:calc(8 * var(--u)); animation:ent-rise .6s var(--e-quint) 1.10s both}
+.anim.play .cta a{--rise:calc(8 * var(--u)); animation:ent-settle .7s var(--e-quint) 1.14s both}
+.anim.play .scroll{animation:ent-settle .6s var(--e-quint) 1.42s both}
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="sky" id="sky">
+    <video data-planet="earth" class="is-active" autoplay muted loop playsinline preload="auto"
+      src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202422_3ffb4889-c520-432d-8458-038009eb40df.mp4"
+      poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_508c64b8-a31e-4290-bdfc-1187df70e0a6.png"
+      aria-hidden="true"></video>
+    <video data-planet="venus" muted loop playsinline preload="none"
+      data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202422_b211cd74-013b-4dd3-bfd0-64491d8696fa.mp4"
+      poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_cf55d1d8-7b59-4a64-80da-d72052ae974e.png"
+      aria-hidden="true"></video>
+    <video data-planet="mars" muted loop playsinline preload="none"
+      data-src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202422_51eae59a-2459-4c84-907c-cc5edfe5fea7.mp4"
+      poster="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_0ba6de7c-285d-43dc-b7ab-8c54c73707cb.png"
+      aria-hidden="true"></video>
+  </div>
+  <div class="orbit-stage" id="orbit-stage" aria-hidden="true">
+    <svg viewBox="0 0 1200 720">
+      <defs>
+        <linearGradient id="orbit-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#79dce8" stop-opacity="0"/>
+          <stop offset="65%" stop-color="#79dce8" stop-opacity=".75"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity=".95"/>
+        </linearGradient>
+        <linearGradient id="orbit-grad-soft" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+          <stop offset="70%" stop-color="#79dce8" stop-opacity=".45"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity=".75"/>
+        </linearGradient>
+      </defs>
+      <g transform="rotate(-11 600 360)">
+        <ellipse class="orbit-track" cx="600" cy="360" rx="520" ry="188"/>
+        <ellipse class="orbit-glint" pathLength="1000" cx="600" cy="360" rx="520" ry="188"/>
+      </g>
+      <g transform="rotate(9 600 360)">
+        <ellipse class="orbit-track-outer" cx="600" cy="360" rx="560" ry="215"/>
+        <ellipse class="orbit-glint-2" pathLength="1000" cx="600" cy="360" rx="560" ry="215"/>
+      </g>
+    </svg>
+  </div>
+  <div class="inspect-scrim" aria-hidden="true"></div>
+  <div class="ui">
+    <header class="navbar">
+      <div class="navrow" id="navrow">
+        <a class="logo" href="/" title="Back to Solar System">space<i>edu</i></a>
+        <nav class="links" id="site-nav">
+          <a href="/" aria-current="page" title="Return to 3D Solar System">Planets</a>
+          <a href="#inspect" data-open-inspect>Tution</a>
+          <a href="#inspect" data-open-inspect>Tutorials</a>
+          <a href="/sun">Blog</a>
+          <a class="enroll" href="#inspect" data-open-inspect>Enroll</a>
+        </nav>
+        <button class="burger" id="burger" type="button" aria-label="Open navigation"
+          aria-expanded="false" aria-controls="site-nav">
+          <span></span><span></span><span></span>
+        </button>
+      </div>
+    </header>
+    <div class="copy" id="hero-copy">
+      <div class="col eyebrow"><span class="ent-mask"><span class="ent-line">PLANET</span></span></div>
+      <h1 class="col title"><span class="ent-mask"><span class="ent-line" id="planet-title">EARTH</span></span></h1>
+      <div class="col rule"><span></span></div>
+      <p class="col lede" id="planet-lede">Learn more about the fascinating details that we call our home, Planet Earth. Course enrollment <br>starts today. Early Bird tickets typically last a week, don&rsquo;t miss out!</p>
+      <div class="col cta">
+        <button class="planet planet-l" type="button" data-slot="l">
+          <img data-planet="earth" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png">
+          <img data-planet="venus" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202012_640b239a-d08a-4200-adb2-741bbe129ac8.png">
+          <img data-planet="mars" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202018_3d559490-f613-4ed7-a3bb-3b7e9fc90fb8.png">
+        </button>
+        <button class="planet planet-r" type="button" data-slot="r">
+          <img data-planet="earth" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png">
+          <img data-planet="venus" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202012_640b239a-d08a-4200-adb2-741bbe129ac8.png">
+          <img data-planet="mars" alt="" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202018_3d559490-f613-4ed7-a3bb-3b7e9fc90fb8.png">
+        </button>
+        <a href="#inspect" data-open-inspect id="get-started-btn">GET STARTED</a>
+        <span class="label label-l" id="label-l"></span>
+        <span class="label label-r" id="label-r"></span>
+      </div>
+    </div>
+
+    <section class="inspect" id="inspect" aria-label="Planet inspection view" aria-hidden="true">
+      <div class="inspect-inner">
+        <div class="inspect-details">
+          <div class="inspect-bar">
+            <button class="inspect-back" id="inspect-back" type="button">&larr; Back</button>
+            <div class="planet-tabs" role="tablist" aria-label="Select planet">
+              <button class="planet-tab" type="button" role="tab" data-tab="earth" aria-selected="true">Earth</button>
+              <button class="planet-tab" type="button" role="tab" data-tab="venus" aria-selected="false">Venus</button>
+              <button class="planet-tab" type="button" role="tab" data-tab="mars" aria-selected="false">Mars</button>
+            </div>
+          </div>
+
+          <div class="inspect-head">
+            <div class="inspect-meta" id="inspect-meta"></div>
+            <h2 class="inspect-title" id="inspect-title">EARTH</h2>
+            <div class="inspect-rule" aria-hidden="true"></div>
+            <p class="inspect-summary" id="inspect-summary"></p>
+          </div>
+
+          <div class="pin-readout" aria-live="polite">
+            <div class="pin-readout-top">
+              <span class="pin-readout-meta" id="pin-meta"></span>
+              <span class="pin-readout-metric" id="pin-metric"></span>
+            </div>
+            <h3 class="pin-readout-title" id="pin-title"></h3>
+            <p class="pin-readout-desc" id="pin-desc"></p>
+            <div class="pin-readout-nav">
+              <div class="pin-steps" id="pin-steps" role="group" aria-label="Surface landmarks"></div>
+              <span class="pin-hint">Select a pin on the planet to inspect</span>
+            </div>
+          </div>
+
+          <dl class="inspect-stats" id="inspect-stats"></dl>
+
+          <div class="inspect-footer">
+            <a class="inspect-home" href="/">Return to Solar System</a>
+            <span class="inspect-kbd">Arrow keys cycle pins &middot; Esc returns</span>
+          </div>
+        </div>
+
+        <div class="inspect-visual">
+          <div class="orb-stage" id="orb-stage">
+            <img class="orb-img" id="orb-img" referrerpolicy="no-referrer" alt="Selected planet surface view"
+              src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png">
+            <div class="pin-layer" id="pin-layer"></div>
+            <div class="pin-popover" id="pin-popover" aria-hidden="true">
+              <div class="pin-popover-kicker" id="pop-kicker"></div>
+              <div class="pin-popover-title" id="pop-title"></div>
+              <div class="pin-popover-metric" id="pop-metric"></div>
+            </div>
+          </div>
+          <p class="orb-caption" id="orb-caption"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <button class="scroll" id="scroll-btn" type="button" aria-label="Inspect planet details">
+    <svg viewBox="0 0 26 33" fill="none" aria-hidden="true">
+      <path d="M13 1.5 V31.5 M1.9 20.4 L13 31.5 L24.1 20.4" stroke="#ffffff"
+        stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+(() => {
+  // 1. ENTRANCE DRIVER
+  const root = document.documentElement;
+  if (root.classList.contains('anim')) {
+    let started = false;
+    const start = () => {
+      if (started) return;
+      started = true;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          root.classList.add('play');
+          setTimeout(() => {
+            root.classList.remove('anim', 'play');
+          }, 2150);
+        });
+      });
+    };
+    const guard = setTimeout(start, 500);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => { clearTimeout(guard); start(); });
+    }
+  }
+
+  // 2. PLANET DATA, SURFACE PINS & SWITCHER
+  const ORDER = ['earth', 'venus', 'mars'];
+  const DATA = {
+    earth: {
+      name: 'EARTH',
+      meta: 'Third planet · Terrestrial ocean world · 1.00 AU',
+      caption: '4 surface landmarks mapped · Tap any pin to inspect',
+      cutout: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202005_3346cc4d-ec3b-44ab-825c-b18e49f5021a.png',
+      still: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_508c64b8-a31e-4290-bdfc-1187df70e0a6.png',
+      lede: 'Learn more about the fascinating details that we call our home, Planet Earth. Course enrollment <br>starts today. Early Bird tickets typically last a week, don&rsquo;t miss out!',
+      summary: 'Our ocean world orbits within the Sun\u2019s habitable zone, protected by a nitrogen-oxygen atmosphere and a global magnetosphere driven by a molten iron core.',
+      stats: [
+        ['Orbital distance', '1.00 AU (149.6M km)'],
+        ['Equatorial diameter', '12,742 km'],
+        ['Surface gravity', '9.81 m/s\u00B2'],
+        ['Orbital period', '365.25 days'],
+        ['Atmosphere', '78% N\u2082, 21% O\u2082'],
+        ['Mean temperature', '15 \u00B0C']
+      ],
+      pins: [
+        {
+          id: '01', x: 34, y: 45, region: 'Global Hydrosphere · 11\u00B0N 142\u00B0E',
+          title: 'Deep Ocean Basins', metric: '71% surface cover · 10.9 km max depth',
+          desc: 'Liquid water oceans store vast thermal energy, regulate global weather patterns, and plunge to nearly 11 kilometers inside the Mariana Trench.'
+        },
+        {
+          id: '02', x: 58, y: 31, region: 'Tropospheric Layer · 0\u201318 km alt',
+          title: 'Cyclonic Cloud Circulation', metric: '101.3 kPa sea-level pressure',
+          desc: 'Solar heating and planetary rotation organize water vapor into trade winds and spiraling storm systems that continuously distribute fresh water across continents.'
+        },
+        {
+          id: '03', x: 64, y: 58, region: 'Lithosphere · Silicate Crust',
+          title: 'Active Plate Tectonics', metric: '2\u201310 cm/yr drift rate',
+          desc: 'Mobile crustal plates collide to raise mountain chains and subduct into the mantle, driving a carbon-silicate thermostat that keeps Earth temperate over billions of years.'
+        },
+        {
+          id: '04', x: 47, y: 17, region: 'High-Latitude Cryosphere · 82\u00B0N',
+          title: 'Polar Ice & Magnetosphere', metric: '25\u201365 \u00B5T dipole field',
+          desc: 'Bright polar ice sheets reflect incoming solar radiation while Earth\u2019s magnetic field channels charged solar-wind particles into glowing high-latitude auroras.'
+        }
+      ]
+    },
+    venus: {
+      name: 'VENUS',
+      meta: 'Second planet · Dense greenhouse world · 0.72 AU',
+      caption: '4 atmospheric & surface features mapped · Tap any pin to inspect',
+      cutout: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202012_640b239a-d08a-4200-adb2-741bbe129ac8.png',
+      still: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_cf55d1d8-7b59-4a64-80da-d72052ae974e.png',
+      lede: 'The hottest world in our solar system, wrapped in clouds of sulfuric acid. Course enrollment <br>starts today. Early Bird tickets typically last a week, don&rsquo;t miss out!',
+      summary: 'Earth\u2019s near-twin in size rotates backwards beneath a crushing carbon-dioxide atmosphere 92 times denser than sea level on Earth, trapping extreme runaway greenhouse heat.',
+      stats: [
+        ['Orbital distance', '0.72 AU (108.2M km)'],
+        ['Equatorial diameter', '12,104 km'],
+        ['Surface gravity', '8.87 m/s\u00B2'],
+        ['Orbital period', '224.7 days'],
+        ['Atmosphere', '96.5% CO\u2082, H\u2082SO\u2084 clouds'],
+        ['Mean temperature', '464 \u00B0C']
+      ],
+      pins: [
+        {
+          id: '01', x: 48, y: 31, region: 'Upper Cloud Deck · 48\u201370 km alt',
+          title: 'Sulfuric Acid Cloud Blanket', metric: '76% solar reflectivity',
+          desc: 'Opaque layers of concentrated sulfuric acid droplets completely shroud the surface in visible light and make Venus the brightest planet in Earth\u2019s night sky.'
+        },
+        {
+          id: '02', x: 67, y: 48, region: 'Equatorial Chevron Band · 65 km alt',
+          title: 'Super-Rotating Jet Stream', metric: '360 km/h cloud-top winds',
+          desc: 'Even though Venus spins backwards only once every 243 Earth days, its upper atmosphere whips completely around the planet in just four days.'
+        },
+        {
+          id: '03', x: 35, y: 24, region: 'Ishtar Terra · 65\u00B0N 3\u00B0E',
+          title: 'Maxwell Montes Highlands', metric: '11.0 km peak elevation',
+          desc: 'Radar mapping reveals a towering mountain massif rising higher above the Venusian mean radius than Mount Everest rises above sea level on Earth.'
+        },
+        {
+          id: '04', x: 45, y: 69, region: 'Basaltic Volcanic Plains · 0 km',
+          title: 'Runaway Greenhouse Floor', metric: '464 \u00B0C · 92 bar pressure',
+          desc: 'At the volcanic surface, supercritical carbon dioxide exerts pressure equivalent to 900 meters underwater and maintains temperatures hot enough to melt lead.'
+        }
+      ]
+    },
+    mars: {
+      name: 'MARS',
+      meta: 'Fourth planet · Iron-oxide desert world · 1.52 AU',
+      caption: '4 Martian landmarks mapped · Tap any pin to inspect',
+      cutout: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202018_3d559490-f613-4ed7-a3bb-3b7e9fc90fb8.png',
+      still: 'https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260827_202133_0ba6de7c-285d-43dc-b7ab-8c54c73707cb.png',
+      lede: 'The rust-red desert world, home to the tallest volcano we know of. Course enrollment <br>starts today. Early Bird tickets typically last a week, don&rsquo;t miss out!',
+      summary: 'A cold iron-oxide desert carved by ancient river valleys, the 4,000 km Valles Marineris canyon system, and Olympus Mons rising nearly three times the height of Everest.',
+      stats: [
+        ['Orbital distance', '1.52 AU (227.9M km)'],
+        ['Equatorial diameter', '6,779 km'],
+        ['Surface gravity', '3.72 m/s\u00B2'],
+        ['Orbital period', '687 days'],
+        ['Atmosphere', '95% CO\u2082, thin dust haze'],
+        ['Mean temperature', '\u221265 \u00B0C']
+      ],
+      pins: [
+        {
+          id: '01', x: 32, y: 37, region: 'Tharsis Bulge · 18\u00B0N 133\u00B0W',
+          title: 'Olympus Mons', metric: '21.9 km height · 600 km wide',
+          desc: 'The tallest planetary volcano in the Solar System grew massive over hundreds of millions of years because Mars lacks moving tectonic plates to drift the crust off the hotspot.'
+        },
+        {
+          id: '02', x: 55, y: 55, region: 'Equatorial Rift · 14\u00B0S 59\u00B0W',
+          title: 'Valles Marineris', metric: '4,000 km long · 7 km deep',
+          desc: 'A colossal tectonic fracture system long enough to span the continental United States, exposing billions of years of layered volcanic and sedimentary rock.'
+        },
+        {
+          id: '03', x: 50, y: 15, region: 'Planum Boreum · 87\u00B0N',
+          title: 'North Polar Ice Cap', metric: '3.0 km layered ice depth',
+          desc: 'Spiral troughs wind across a permanent dome of water ice topped each Martian winter by a meter-thick seasonal cap of frozen carbon dioxide.'
+        },
+        {
+          id: '04', x: 68, y: 38, region: 'Northern Lowlands · 22\u00B0N 48\u00B0E',
+          title: 'Iron-Oxide Dust Plains', metric: '0.6 kPa surface pressure',
+          desc: 'Fine rust-rich regolith blankets ancient basalt basins and fuels seasonal dust storms capable of encircling the entire globe for weeks.'
+        }
+      ]
+    }
+  };
+
+  const stageEl = document.getElementById('stage');
+  const sky = document.getElementById('sky');
+  const orbitStage = document.getElementById('orbit-stage');
+  const clips = Array.from(sky.querySelectorAll('video[data-planet]'));
+  const titleLine = document.getElementById('planet-title');
+  const ledeEl = document.getElementById('planet-lede');
+  const slotL = document.querySelector('.planet-l');
+  const slotR = document.querySelector('.planet-r');
+  const labelL = document.getElementById('label-l');
+  const labelR = document.getElementById('label-r');
+  const slots = [
+    {btn: slotL, label: labelL, dir: -1, imgs: Array.from(slotL.querySelectorAll('img[data-planet]'))},
+    {btn: slotR, label: labelR, dir: 1, imgs: Array.from(slotR.querySelectorAll('img[data-planet]'))}
+  ];
+
+  const heroCopy = document.getElementById('hero-copy');
+  const scrollBtn = document.getElementById('scroll-btn');
+  const getStartedBtn = document.getElementById('get-started-btn');
+  const inspectEl = document.getElementById('inspect');
+  const inspectBack = document.getElementById('inspect-back');
+  const inspectMeta = document.getElementById('inspect-meta');
+  const inspectTitle = document.getElementById('inspect-title');
+  const inspectSummary = document.getElementById('inspect-summary');
+  const inspectStats = document.getElementById('inspect-stats');
+  const orbImg = document.getElementById('orb-img');
+  const orbCaption = document.getElementById('orb-caption');
+  const pinLayer = document.getElementById('pin-layer');
+  const pinSteps = document.getElementById('pin-steps');
+  const pinMeta = document.getElementById('pin-meta');
+  const pinMetric = document.getElementById('pin-metric');
+  const pinTitle = document.getElementById('pin-title');
+  const pinDesc = document.getElementById('pin-desc');
+  const pinPopover = document.getElementById('pin-popover');
+  const popKicker = document.getElementById('pop-kicker');
+  const popTitle = document.getElementById('pop-title');
+  const popMetric = document.getElementById('pop-metric');
+  const planetTabs = Array.from(document.querySelectorAll('.planet-tab'));
+
+  let featured = null;
+  let activePinIndex = 0;
+  let inspecting = false;
+  let sweepTimer = null;
+  let swapTimer = null;
+
+  function triggerOrbitSweep(dir) {
+    if (!dir) return;
+    const cls = dir < 0 ? 'sweep-l' : 'sweep-r';
+    orbitStage.classList.remove('sweep-l', 'sweep-r');
+    void orbitStage.offsetWidth;
+    orbitStage.classList.add(cls);
+    clearTimeout(sweepTimer);
+    sweepTimer = setTimeout(() => orbitStage.classList.remove('sweep-l', 'sweep-r'), 650);
+
+    slotL.classList.remove('orbit-in-l');
+    slotR.classList.remove('orbit-in-r');
+    void slotL.offsetWidth;
+    slotL.classList.add('orbit-in-l');
+    slotR.classList.add('orbit-in-r');
+
+    const cCls = dir < 0 ? 'copy-orbit-l' : 'copy-orbit-r';
+    titleLine.classList.remove('copy-orbit-l', 'copy-orbit-r');
+    ledeEl.classList.remove('copy-orbit-l', 'copy-orbit-r');
+    void titleLine.offsetWidth;
+    titleLine.classList.add(cCls);
+    ledeEl.classList.add(cCls);
+  }
+
+  function warm(planet) {
+    const v = clips.find(c => c.dataset.planet === planet);
+    if (v && !v.getAttribute('src') && v.dataset.src) {
+      v.preload = 'auto';
+      v.src = v.dataset.src;
+      v.load();
+    }
+  }
+
+  function positionPopover(pin) {
+    // Keep floating pin callout neatly inside the orb-stage frame on desktop
+    const placeLeft = pin.x > 52;
+    const placeAbove = pin.y > 60;
+    pinPopover.style.left = placeLeft ? 'auto' : `calc(${pin.x}% + 24px)`;
+    pinPopover.style.right = placeLeft ? `calc(${100 - pin.x}% + 24px)` : 'auto';
+    pinPopover.style.top = placeAbove ? 'auto' : `calc(${pin.y}% - 16px)`;
+    pinPopover.style.bottom = placeAbove ? `calc(${100 - pin.y}% - 16px)` : 'auto';
+  }
+
+  function selectPin(index) {
+    const p = DATA[featured];
+    if (!p || !p.pins.length) return;
+    activePinIndex = ((index % p.pins.length) + p.pins.length) % p.pins.length;
+    const pin = p.pins[activePinIndex];
+
+    pinMeta.textContent = `${pin.id} · ${pin.region}`;
+    pinMetric.textContent = pin.metric;
+    pinTitle.textContent = pin.title;
+    pinDesc.textContent = pin.desc;
+
+    popKicker.textContent = `Pin ${pin.id}`;
+    popTitle.textContent = pin.title;
+    popMetric.textContent = pin.metric;
+    positionPopover(pin);
+    pinPopover.classList.add('is-visible');
+
+    for (const btn of pinLayer.querySelectorAll('.pin')) {
+      btn.setAttribute('aria-pressed', Number(btn.dataset.idx) === activePinIndex ? 'true' : 'false');
+    }
+    for (const step of pinSteps.querySelectorAll('.pin-step')) {
+      step.setAttribute('aria-pressed', Number(step.dataset.idx) === activePinIndex ? 'true' : 'false');
+    }
+  }
+
+  function syncInspect(animateOrb) {
+    const p = DATA[featured];
+    if (!p) return;
+
+    inspectMeta.textContent = p.meta;
+    inspectTitle.textContent = p.name;
+    inspectSummary.textContent = p.summary;
+    orbCaption.textContent = p.caption;
+
+    for (const tab of planetTabs) {
+      tab.setAttribute('aria-selected', tab.dataset.tab === featured ? 'true' : 'false');
+    }
+
+    inspectStats.textContent = '';
+    for (const [label, value] of p.stats) {
+      const box = document.createElement('div');
+      box.className = 'inspect-stat';
+      const dt = document.createElement('dt');
+      dt.textContent = label;
+      const dd = document.createElement('dd');
+      dd.textContent = value;
+      box.append(dt, dd);
+      inspectStats.appendChild(box);
+    }
+
+    if (animateOrb && orbImg.src !== p.cutout) {
+      orbImg.classList.add('is-swapping');
+      clearTimeout(swapTimer);
+      swapTimer = setTimeout(() => {
+        orbImg.src = p.cutout;
+        orbImg.alt = `${p.name} surface landmarks`;
+        orbImg.classList.remove('is-swapping');
+      }, 140);
+    } else {
+      orbImg.src = p.cutout;
+      orbImg.alt = `${p.name} surface landmarks`;
+      orbImg.classList.remove('is-swapping');
+    }
+
+    pinLayer.textContent = '';
+    pinSteps.textContent = '';
+    p.pins.forEach((pin, idx) => {
+      const marker = document.createElement('button');
+      marker.type = 'button';
+      marker.className = 'pin';
+      marker.dataset.idx = String(idx);
+      marker.style.left = `${pin.x}%`;
+      marker.style.top = `${pin.y}%`;
+      marker.setAttribute('aria-label', `${pin.title}: ${pin.metric}`);
+      marker.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+
+      const ring = document.createElement('span');
+      ring.className = 'pin-ring';
+      ring.textContent = pin.id;
+      marker.appendChild(ring);
+      marker.addEventListener('click', () => selectPin(idx));
+      pinLayer.appendChild(marker);
+
+      const step = document.createElement('button');
+      step.type = 'button';
+      step.className = 'pin-step';
+      step.dataset.idx = String(idx);
+      step.textContent = pin.id;
+      step.setAttribute('aria-label', `Inspect pin ${pin.id}: ${pin.title}`);
+      step.setAttribute('aria-pressed', idx === 0 ? 'true' : 'false');
+      step.addEventListener('click', () => selectPin(idx));
+      pinSteps.appendChild(step);
+    });
+
+    selectPin(0);
+  }
+
+  function show(next, dir = 0) {
+    if (!DATA[next] || next === featured) return;
+    const wasFeatured = featured;
+    featured = next;
+    const p = DATA[next];
+
+    for (const v of clips) {
+      const match = v.dataset.planet === next;
+      if (match && !v.getAttribute('src') && v.dataset.src) {
+        v.src = v.dataset.src;
+      }
+      v.classList.toggle('is-active', match);
+      if (match) {
+        const pr = v.play();
+        if (pr && pr.catch) pr.catch(() => {});
+      } else {
+        v.pause();
+      }
+    }
+
+    sky.style.backgroundImage = `url('${p.still}')`;
+    titleLine.textContent = p.name;
+    ledeEl.innerHTML = p.lede;
+
+    const rest = ORDER.filter(k => k !== next);
+    for (let i = 0; i < 2; i++) {
+      const target = rest[i];
+      const slot = slots[i];
+      for (const img of slot.imgs) {
+        img.classList.toggle('is-shown', img.dataset.planet === target);
+      }
+      slot.btn.dataset.planet = target;
+      slot.btn.setAttribute('aria-label', `Show ${DATA[target].name}`);
+      slot.label.textContent = DATA[target].name;
+    }
+
+    if (wasFeatured && dir) triggerOrbitSweep(dir);
+    syncInspect(Boolean(wasFeatured && inspecting));
+  }
+
+  inspectEl.inert = true;
+
+  function enterInspect() {
+    if (inspecting) return;
+    inspecting = true;
+    syncInspect(false);
+    inspectEl.scrollTop = 0;
+    inspectEl.inert = false;
+    heroCopy.inert = true;
+    scrollBtn.inert = true;
+    stageEl.classList.add('is-inspecting');
+    inspectEl.setAttribute('aria-hidden', 'false');
+    heroCopy.setAttribute('aria-hidden', 'true');
+    inspectBack.focus();
+  }
+
+  function exitInspect() {
+    if (!inspecting) return;
+    inspecting = false;
+    stageEl.classList.remove('is-inspecting');
+    inspectEl.setAttribute('aria-hidden', 'true');
+    inspectEl.inert = true;
+    heroCopy.inert = false;
+    scrollBtn.inert = false;
+    heroCopy.removeAttribute('aria-hidden');
+    if (getStartedBtn) getStartedBtn.focus();
+  }
+
+  for (const slot of slots) {
+    slot.btn.addEventListener('pointerenter', () => warm(slot.btn.dataset.planet));
+    slot.btn.addEventListener('focus', () => warm(slot.btn.dataset.planet));
+    slot.btn.addEventListener('click', function () {
+      show(this.dataset.planet, slot.dir);
+    });
+  }
+
+  for (const tab of planetTabs) {
+    tab.addEventListener('pointerenter', () => warm(tab.dataset.tab));
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.tab;
+      if (target && target !== featured) show(target, 1);
+    });
+  }
+
+  for (const el of document.querySelectorAll('[data-open-inspect]')) {
+    el.addEventListener('click', e => {
+      e.preventDefault();
+      enterInspect();
+    });
+  }
+
+  inspectBack.addEventListener('click', exitInspect);
+  scrollBtn.addEventListener('click', enterInspect);
+
+  // Determine initial planet from query param (defaults to 'earth')
+  const qPlanet = (new URLSearchParams(window.location.search).get('planet') || '').toLowerCase();
+  const initialPlanet = DATA[qPlanet] ? qPlanet : 'earth';
+  show(initialPlanet);
+
+  // Idle warm remaining clips after first paint
+  const warmAll = () => { for (const k of ORDER) warm(k); };
+  if ('requestIdleCallback' in window) {
+    requestIdleCallback(warmAll, {timeout: 4000});
+  } else {
+    setTimeout(warmAll, 2500);
+  }
+
+  // 3. BURGER MENU
+  const navrow = document.getElementById('navrow');
+  const burger = document.getElementById('burger');
+  const siteNav = document.getElementById('site-nav');
+
+  function setMenu(open) {
+    navrow.dataset.open = open ? 'true' : 'false';
+    burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+    burger.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+  }
+  setMenu(false);
+
+  burger.addEventListener('click', e => {
+    e.stopPropagation();
+    setMenu(navrow.dataset.open !== 'true');
+  });
+
+  document.addEventListener('click', e => {
+    if (navrow.dataset.open === 'true' && !siteNav.contains(e.target) && !burger.contains(e.target)) {
+      setMenu(false);
+    }
+  });
+
+  siteNav.addEventListener('click', e => {
+    if (e.target.closest('a')) setMenu(false);
+  });
+
+  // 4. KEYBOARD NAVIGATION
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      if (navrow.dataset.open === 'true') {
+        setMenu(false);
+        burger.focus();
+      } else if (inspecting) {
+        exitInspect();
+      }
+      return;
+    }
+    if (inspecting) {
+      if (e.key === 'ArrowLeft') selectPin(activePinIndex - 1);
+      else if (e.key === 'ArrowRight') selectPin(activePinIndex + 1);
+    } else {
+      if (e.key === 'ArrowLeft') show(slotL.dataset.planet, -1);
+      else if (e.key === 'ArrowRight') show(slotR.dataset.planet, 1);
+    }
+  });
+})();
+</script>
+</body>
+</html>
