@@ -398,7 +398,7 @@ export function createDeepSpaceProbeRig(data: DeepSpaceProbeData): DeepSpaceProb
 
   // Outbound trajectory arc from the inner Solar System to the probe's current position
   const trajPts: THREE.Vector3[] = [];
-  const startR = Math.min(140, data.sceneRadius * 0.45);
+  const startR = Math.min(760, data.sceneRadius * 0.45);
   const steps = 28;
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
@@ -445,13 +445,19 @@ export function createHeliospherePulseSystem(): HeliospherePulseRig {
   const disposables: Array<() => void> = [];
 
   // 1. Expanding Parker-Spiral Solar Wind Pulse Disc (GLSL Shader)
-  const discGeo = new THREE.RingGeometry(24, 668, 128, 8);
+  const termR = DEEP_SPACE_BOUNDARIES.TERMINATION_SHOCK_RADIUS;
+  const pauseR = DEEP_SPACE_BOUNDARIES.HELIOPAUSE_RADIUS;
+  const discInnerR = 64;
+  const discGeo = new THREE.RingGeometry(discInnerR, pauseR, 144, 10);
   discGeo.rotateX(-Math.PI / 2);
 
   const pulseMat = new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uBurstTime: { value: -100 },
+      uInnerRadius: { value: discInnerR },
+      uOuterRadius: { value: pauseR },
+      uTermNorm: { value: (termR - discInnerR) / (pauseR - discInnerR) },
     },
     vertexShader: `
       varying vec3 vPos;
@@ -463,16 +469,19 @@ export function createHeliospherePulseSystem(): HeliospherePulseRig {
     fragmentShader: `
       uniform float uTime;
       uniform float uBurstTime;
+      uniform float uInnerRadius;
+      uniform float uOuterRadius;
+      uniform float uTermNorm;
       varying vec3 vPos;
 
       void main() {
         float dist = length(vPos.xz);
-        float rNorm = clamp((dist - 24.0) / (668.0 - 24.0), 0.0, 1.0);
+        float rNorm = clamp((dist - uInnerRadius) / max(1.0, uOuterRadius - uInnerRadius), 0.0, 1.0);
         float angle = atan(vPos.z, vPos.x);
 
-        // Rotating Parker Spiral solar wind arms
-        float spiral = 0.5 + 0.5 * sin(angle * 4.0 - dist * 0.024 + uTime * 0.9);
-        float spiral2 = 0.5 + 0.5 * sin(angle * 2.0 - dist * 0.014 + uTime * 0.55);
+        // Rotating Parker Spiral solar wind arms scaled to expanded heliosphere
+        float spiral = 0.5 + 0.5 * sin(angle * 4.0 - rNorm * 16.0 + uTime * 0.9);
+        float spiral2 = 0.5 + 0.5 * sin(angle * 2.0 - rNorm * 9.5 + uTime * 0.55);
 
         // Continuous rhythmic outward heliosphere pulses
         float wave1 = pow(0.5 + 0.5 * sin(rNorm * 18.85 - uTime * 2.15), 7.0);
@@ -483,10 +492,9 @@ export function createHeliospherePulseSystem(): HeliospherePulseRig {
         float burstFront = burstAge * 0.28;
         float burstWave = exp(-pow((rNorm - burstFront) / 0.045, 2.0)) * smoothstep(4.2, 0.0, burstAge) * step(0.0, burstAge);
 
-        // Termination shock ring highlight (~595u => rNorm ~ 0.885)
-        float termShock = exp(-pow((rNorm - 0.885) / 0.016, 2.0)) * 0.55;
-        // Heliopause outer edge glow (rNorm ~ 0.985)
-        float heliopause = exp(-pow((rNorm - 0.982) / 0.018, 2.0)) * 0.85;
+        // Termination shock ring highlight & Heliopause outer edge glow
+        float termShock = exp(-pow((rNorm - uTermNorm) / 0.016, 2.0)) * 0.55;
+        float heliopause = exp(-pow((rNorm - 0.985) / 0.018, 2.0)) * 0.85;
 
         float fadeIn = smoothstep(0.0, 0.06, rNorm);
         float fadeOut = 1.0 - smoothstep(0.97, 1.0, rNorm);
@@ -565,9 +573,6 @@ export function createHeliospherePulseSystem(): HeliospherePulseRig {
       side: THREE.DoubleSide,
     });
 
-  const termR = DEEP_SPACE_BOUNDARIES.TERMINATION_SHOCK_RADIUS;
-  const pauseR = DEEP_SPACE_BOUNDARIES.HELIOPAUSE_RADIUS;
-
   const termGeo = new THREE.SphereGeometry(termR, 48, 32);
   const termMat = createBubbleMat('#38bdf8', 0.24, 1.5);
   const termShell = new THREE.Mesh(termGeo, termMat);
@@ -636,15 +641,16 @@ export function createHeliospherePulseSystem(): HeliospherePulseRig {
   gateGroup.add(outerGate, innerGate);
   group.add(gateGroup);
 
-  // 5. Interstellar Medium Cosmic Dust Halo (Beyond the Heliopause: r = 685..1340)
-  const ismCount = 900;
+  // 5. Interstellar Medium Cosmic Dust Halo (Beyond the Heliopause)
+  const ismCount = 1100;
   const ismPositions = new Float32Array(ismCount * 3);
   const ismColors = new Float32Array(ismCount * 3);
   const tmpCol = new THREE.Color();
+  const ismSpan = Math.max(1200, DEEP_SPACE_BOUNDARIES.INTERSTELLAR_MAX_RADIUS - pauseR);
   for (let i = 0; i < ismCount; i++) {
-    const r = pauseR + 25 + Math.random() * 640;
+    const r = pauseR + 120 + Math.random() * ismSpan;
     const theta = Math.random() * Math.PI * 2;
-    const y = (Math.random() - 0.5) * 420;
+    const y = (Math.random() - 0.5) * 1450;
     ismPositions[i * 3] = Math.cos(theta) * r;
     ismPositions[i * 3 + 1] = y;
     ismPositions[i * 3 + 2] = Math.sin(theta) * r;
@@ -657,7 +663,7 @@ export function createHeliospherePulseSystem(): HeliospherePulseRig {
   ismGeo.setAttribute('position', new THREE.BufferAttribute(ismPositions, 3));
   ismGeo.setAttribute('color', new THREE.BufferAttribute(ismColors, 3));
   const ismMat = new THREE.PointsMaterial({
-    size: 3.4,
+    size: 7.5,
     vertexColors: true,
     transparent: true,
     opacity: 0.58,

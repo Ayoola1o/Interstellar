@@ -87,17 +87,34 @@ export function createPlanetTextures(
   if (
     id === 'mercury' ||
     id === 'mars' ||
+    id === 'ceres' ||
+    id === 'pluto' ||
     id === 'moon' ||
     id === 'luna' ||
     id === 'rocky' ||
     id === 'callisto' ||
     id === 'ganymede' ||
     id === 'icy' ||
+    id === 'charon' ||
     id === 'iapetus'
   ) {
-    const count = id === 'mars' ? 28 : id === 'callisto' ? 68 : 48;
+    const count = id === 'mars' ? 28 : id === 'callisto' ? 68 : id === 'ceres' ? 56 : 48;
     const seedBase =
-      id === 'mercury' ? 11 : id === 'mars' ? 23 : id === 'callisto' ? 59 : id === 'icy' ? 67 : 41;
+      id === 'mercury'
+        ? 11
+        : id === 'mars'
+          ? 23
+          : id === 'ceres'
+            ? 83
+            : id === 'pluto'
+              ? 97
+              : id === 'charon'
+                ? 109
+                : id === 'callisto'
+                  ? 59
+                  : id === 'icy'
+                    ? 67
+                    : 41;
     for (let i = 0; i < count; i++) {
       craters.push({
         u: hash2(i, 1, seedBase),
@@ -126,10 +143,21 @@ export function createPlanetTextures(
         id === 'callisto' ||
         id === 'ganymede' ||
         id === 'icy' ||
+        id === 'charon' ||
         id === 'iapetus'
       ) {
         const seedA =
-          id === 'mercury' ? 3 : id === 'callisto' ? 19 : id === 'ganymede' ? 29 : id === 'icy' ? 37 : 9;
+          id === 'mercury'
+            ? 3
+            : id === 'callisto'
+              ? 19
+              : id === 'ganymede'
+                ? 29
+                : id === 'charon'
+                  ? 43
+                  : id === 'icy'
+                    ? 37
+                    : 9;
         const base = sphereFbm(u, v, 3.8, seedA, 4);
         const fine = sphereFbm(u, v, 11.5, seedA + 14, 3);
         let crDepth = 0;
@@ -154,6 +182,16 @@ export function createPlanetTextures(
           const grooves = Math.sin((u * 26 + v * 18 + base * 4.5) * Math.PI) * 0.5 + 0.5;
           const gTone = Math.max(0, Math.min(1, tone * 0.72 + grooves * 0.28));
           rgb = gTone < 0.5 ? mixRgb([76, 70, 64], [148, 140, 128], gTone * 2) : mixRgb([148, 140, 128], [218, 212, 200], (gTone - 0.5) * 2);
+        } else if (id === 'charon') {
+          // Pale fractured water-ice crust + Serenity Chasma equatorial canyon + crimson Mordor Macula north polar cap
+          rgb = tone < 0.5 ? mixRgb([106, 108, 114], [168, 170, 176], tone * 2) : mixRgb([168, 170, 176], [214, 216, 222], (tone - 0.5) * 2);
+          const riftWave = Math.abs(v - (0.49 + Math.sin(u * Math.PI * 4 + base * 1.4) * 0.032));
+          const chasma = 1 - smoothstep(0.008, 0.028, riftWave);
+          rgb = mixRgb(rgb, [58, 54, 58], chasma * 0.72);
+          // Mordor Macula dark rust-crimson north polar tholin cap (v near 0)
+          const mordor = smoothstep(0.24, 0.05, v + (base - 0.5) * 0.08);
+          rgb = mixRgb(rgb, [118, 52, 42], mordor * 0.88);
+          crDepth = Math.max(crDepth, chasma * 0.65);
         } else if (id === 'icy') {
           rgb = tone < 0.5 ? mixRgb([118, 128, 138], [186, 198, 210], tone * 2) : mixRgb([186, 198, 210], [234, 244, 250], (tone - 0.5) * 2);
         } else if (id === 'iapetus') {
@@ -308,6 +346,15 @@ export function createPlanetTextures(
             ? mixRgb([172, 144, 98], [224, 198, 146], t * 2)
             : mixRgb([224, 198, 146], [246, 232, 194], (t - 0.5) * 2);
         rgb = mixRgb(rgb, [142, 134, 118], smoothstep(0.76, 0.98, absLat) * 0.55);
+        // Saturn North Polar Hexagon standing wave jet stream
+        if (v < 0.16) {
+          const hexAngle = u * Math.PI * 2;
+          const hexWave = 0.085 + 0.015 * Math.cos(hexAngle * 6.0);
+          const hexEdge = Math.exp(-Math.pow((v - hexWave) / 0.016, 2));
+          const hexCore = smoothstep(hexWave + 0.02, 0.01, v);
+          rgb = mixRgb(rgb, [92, 128, 148], hexCore * 0.62);
+          rgb = mixRgb(rgb, [175, 206, 214], hexEdge * 0.58);
+        }
         height = 0.5 + bands * 0.05;
       } else if (id === 'uranus') {
         const soft = sphereFbm(u, v, 2.0, 179, 3);
@@ -335,6 +382,126 @@ export function createPlanetTextures(
         const cirrus = smoothstep(0.67, 0.84, sphereFbm(u * 2.5, v * 6.0, 3.0, 211, 3));
         rgb = mixRgb(rgb, [224, 242, 255], cirrus * 0.58);
         height = 0.5 + band * 0.06;
+      } else if (id === 'ceres') {
+        const base = sphereFbm(u, v, 3.8, 233, 4);
+        const detail = sphereFbm(u, v, 10.5, 241, 3);
+        let cr = 0;
+        for (let c = 0; c < craters.length; c++) {
+          const item = craters[c];
+          let du = Math.abs(u - item.u);
+          if (du > 0.5) du = 1 - du;
+          const dv = (v - item.v) * 0.65;
+          const dist = Math.sqrt(du * du + dv * dv) / item.r;
+          if (dist < 1.15) cr = Math.max(cr, (1 - dist / 1.15) * 0.55);
+        }
+        const shade = Math.max(0, Math.min(1, base * 0.65 + detail * 0.35 - cr * 0.28));
+        rgb = mixRgb([78, 76, 74], [156, 152, 146], shade);
+        // Bright sodium-carbonate salt faculae inside Occator Crater
+        let duOcc = Math.abs(u - 0.41);
+        if (duOcc > 0.5) duOcc = 1 - duOcc;
+        const dvOcc = v - 0.39;
+        const rOcc = Math.sqrt(duOcc * duOcc + dvOcc * dvOcc);
+        const facula = Math.exp(-Math.pow(rOcc / 0.016, 2));
+        rgb = mixRgb(rgb, [248, 250, 255], Math.min(1, facula * 1.15));
+        height = Math.max(0, Math.min(1, 0.52 + detail * 0.25 - cr * 0.36 + facula * 0.2));
+      } else if (id === 'pluto') {
+        const base = sphereFbm(u, v, 3.0, 257, 4);
+        const detail = sphereFbm(u, v, 8.5, 271, 3);
+        // Warm cream nitrogen plains + dark reddish Cthulhu Macula tholin belt
+        const t = Math.max(0, Math.min(1, base * 0.7 + detail * 0.3));
+        rgb = mixRgb([124, 72, 54], [218, 194, 168], t);
+        // Cthulhu Macula equatorial dark crimson band
+        let duCth = Math.abs(u - 0.38);
+        if (duCth > 0.5) duCth = 1 - duCth;
+        const dvCth = v - 0.56;
+        const cth = Math.exp(-Math.pow(duCth / 0.19, 2) - Math.pow(dvCth / 0.11, 2));
+        rgb = mixRgb(rgb, [82, 36, 26], cth * 0.85);
+        // Sputnik Planitia bright heart-shaped nitrogen glacier basin
+        let duHeart = Math.abs(u - 0.56);
+        if (duHeart > 0.5) duHeart = 1 - duHeart;
+        const dvHeart = v - 0.43;
+        const heartLobeA = Math.exp(-Math.pow((duHeart - 0.03) / 0.068, 2) - Math.pow(dvHeart / 0.095, 2));
+        const heartLobeB = Math.exp(-Math.pow((duHeart + 0.04) / 0.058, 2) - Math.pow((dvHeart - 0.02) / 0.08, 2));
+        const heartMask = Math.min(1, (heartLobeA + heartLobeB) * 0.92);
+        rgb = mixRgb(rgb, [244, 236, 224], heartMask);
+        // Polar frost sheen
+        rgb = mixRgb(rgb, [232, 224, 214], smoothstep(0.78, 0.96, absLat) * 0.48);
+        height = Math.max(0, Math.min(1, 0.5 + detail * 0.25 - heartMask * 0.18));
+      } else if (id === 'proxima-d' || id === 'trappist-1b' || id === 'kepler-186b') {
+        // Tidally heated volcanic basalt & glowing magma fissures
+        const base = sphereFbm(u, v, 4.2, 401, 4);
+        const crack = Math.abs(sphereFbm(u, v, 9.5, 419, 3) - 0.5);
+        const lava = smoothstep(0.085, 0.018, crack) * smoothstep(0.35, 0.72, base);
+        rgb = mixRgb([34, 24, 22], [92, 64, 54], base);
+        rgb = mixRgb(rgb, [255, 118, 32], lava * 0.95);
+        height = Math.max(0, Math.min(1, 0.45 + base * 0.45 - lava * 0.35));
+      } else if (id === 'proxima-b') {
+        // Tidally locked "eyeball" ocean world: substellar sapphire ocean + twilight emerald continents + nightside cryo-ice
+        const cont = sphereFbm(u, v, 3.2, 433, 4);
+        const detail = sphereFbm(u, v, 9.2, 449, 3);
+        const substellarDist = Math.hypot((u - 0.28) * 1.4, (v - 0.5) * 1.6);
+        const iceRing = smoothstep(0.34, 0.58, substellarDist + (cont - 0.5) * 0.22);
+        const oceanMask = 1 - smoothstep(0.46, 0.54, cont + substellarDist * 0.25);
+        const landRgb = mixRgb([38, 108, 76], [122, 138, 92], detail);
+        const seaRgb = mixRgb([12, 54, 116], [28, 128, 168], detail);
+        rgb = mixRgb(landRgb, seaRgb, oceanMask);
+        rgb = mixRgb(rgb, [218, 236, 248], iceRing * 0.9);
+        height = Math.max(0, Math.min(1, 0.42 + (1 - oceanMask) * 0.32 + iceRing * 0.14));
+      } else if (id === 'proxima-c' || id === 'kepler-186g') {
+        // Banded cryogenic / violet-azure ringed magnetic giant
+        const warp = (sphereFbm(u, v, 3.8, 461, 3) - 0.5) * 0.12;
+        const bands = Math.sin((v + warp) * Math.PI * 12) * 0.5 + 0.5;
+        const swirl = sphereFbm(u, v, 7.2, 479, 3);
+        if (id === 'kepler-186g') {
+          rgb = mixRgb([72, 42, 128], [168, 112, 224], bands * 0.65 + swirl * 0.35);
+          rgb = mixRgb(rgb, [118, 218, 246], smoothstep(0.62, 0.88, swirl) * 0.42);
+        } else {
+          rgb = mixRgb([44, 88, 142], [134, 198, 232], bands * 0.68 + swirl * 0.32);
+        }
+        height = 0.5;
+      } else if (id === 'trappist-1c' || id === 'kepler-186c' || id === 'kepler-186e') {
+        // Arid amber/ochre super-Earth & super-Venus worlds
+        const base = sphereFbm(u, v, 3.6, 503, 4);
+        const fine = sphereFbm(u, v, 10.0, 521, 3);
+        if (id === 'kepler-186c') {
+          const streak = Math.sin((v * 8 + base * 2.4) * Math.PI) * 0.5 + 0.5;
+          rgb = mixRgb([186, 134, 48], [244, 212, 126], streak * 0.65 + fine * 0.35);
+        } else {
+          rgb = mixRgb([118, 56, 32], [214, 132, 74], base * 0.72 + fine * 0.28);
+        }
+        height = Math.max(0, Math.min(1, 0.48 + base * 0.35));
+      } else if (id === 'trappist-1d' || id === 'trappist-1e') {
+        // Habitable pelagic ocean worlds with deep emerald/sapphire seas and verdant archipelagos
+        const cont = sphereFbm(u, v, 3.1, id === 'trappist-1e' ? 547 : 563, 4);
+        const detail = sphereFbm(u, v, 9.6, 577, 3);
+        const land = smoothstep(0.51, 0.58, cont);
+        const seaRgb = mixRgb([10, 48, 98], [24, 124, 152], detail);
+        const landRgb = id === 'trappist-1e'
+          ? mixRgb([28, 108, 82], [96, 144, 92], detail)
+          : mixRgb([76, 112, 84], [148, 156, 118], detail);
+        rgb = mixRgb(seaRgb, landRgb, land);
+        rgb = mixRgb(rgb, [238, 246, 252], smoothstep(0.76, 0.94, absLat) * 0.85);
+        height = Math.max(0, Math.min(1, 0.38 + land * 0.38 + detail * 0.14));
+      } else if (id === 'trappist-1f' || id === 'trappist-1g' || id === 'trappist-1h') {
+        // Cryogenic glacier-ocean & nitrogen frost exoplanets
+        const base = sphereFbm(u, v, 3.6, 601, 4);
+        const cracks = Math.abs(sphereFbm(u, v, 11.2, 617, 3) - 0.5);
+        const lead = smoothstep(0.09, 0.02, cracks);
+        const iceRgb = id === 'trappist-1g'
+          ? mixRgb([104, 124, 186], [218, 226, 248], base)
+          : mixRgb([142, 178, 212], [236, 246, 255], base);
+        rgb = mixRgb(iceRgb, [36, 68, 124], lead * (id === 'trappist-1h' ? 0.35 : 0.72));
+        height = Math.max(0, Math.min(1, 0.5 + base * 0.25 - lead * 0.2));
+      } else if (id === 'kepler-186f') {
+        // Iconic crimson-flora habitable world: sapphire oceans + rich crimson/burgundy photosynthetic continents + white polar caps
+        const cont = sphereFbm(u, v, 3.0, 643, 4);
+        const detail = sphereFbm(u, v, 9.4, 659, 3);
+        const land = smoothstep(0.49, 0.56, cont);
+        const seaRgb = mixRgb([12, 46, 108], [26, 114, 166], detail);
+        const floraRgb = mixRgb([118, 28, 48], [192, 62, 74], detail);
+        rgb = mixRgb(seaRgb, floraRgb, land);
+        rgb = mixRgb(rgb, [242, 246, 252], smoothstep(0.78, 0.94, absLat) * 0.9);
+        height = Math.max(0, Math.min(1, 0.38 + land * 0.4 + detail * 0.12));
       }
 
       data[idx] = Math.round(rgb[0]);

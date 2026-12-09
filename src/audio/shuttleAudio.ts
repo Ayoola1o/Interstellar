@@ -138,6 +138,120 @@ export class ShuttleAudioEngine {
     osc.stop(now + 0.46);
   }
 
+  /**
+   * Procedural landing gear touchdown sound triggered specifically upon
+   * registering pad contact on a lunar base landing pad:
+   * combines low-end skid thump, dual metallic strut lock clanks, and hydraulic settle hiss.
+   */
+  public playLandingGearContact(): void {
+    if (!this.enabled || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    // 1. Primary sub-bass structural impact thud (gear skids hitting sintered regolith hex deck)
+    const thudOsc = ctx.createOscillator();
+    const thudGain = ctx.createGain();
+    thudOsc.type = 'sine';
+    thudOsc.frequency.setValueAtTime(118, now);
+    thudOsc.frequency.exponentialRampToValueAtTime(34, now + 0.28);
+    thudGain.gain.setValueAtTime(0.001, now);
+    thudGain.gain.linearRampToValueAtTime(0.55, now + 0.012);
+    thudGain.gain.exponentialRampToValueAtTime(0.0008, now + 0.42);
+    thudOsc.connect(thudGain);
+    thudGain.connect(this.masterGain);
+    thudOsc.start(now);
+    thudOsc.stop(now + 0.45);
+
+    // 2. Dual metallic landing-gear strut compression & lock clanks
+    const clankTimes = [0, 0.095];
+    clankTimes.forEach((offset, idx) => {
+      const t0 = now + offset;
+      const clankOscA = ctx.createOscillator();
+      const clankOscB = ctx.createOscillator();
+      const bp = ctx.createBiquadFilter();
+      const cg = ctx.createGain();
+
+      clankOscA.type = 'triangle';
+      clankOscB.type = 'square';
+      const baseFreq = idx === 0 ? 410 : 535;
+      clankOscA.frequency.setValueAtTime(baseFreq, t0);
+      clankOscA.frequency.exponentialRampToValueAtTime(baseFreq * 0.56, t0 + 0.14);
+      clankOscB.frequency.setValueAtTime(baseFreq * 1.62, t0);
+      clankOscB.frequency.exponentialRampToValueAtTime(baseFreq * 0.92, t0 + 0.12);
+
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(idx === 0 ? 780 : 1080, t0);
+      bp.Q.value = 2.4;
+
+      cg.gain.setValueAtTime(0.001, t0);
+      cg.gain.linearRampToValueAtTime(idx === 0 ? 0.24 : 0.16, t0 + 0.008);
+      cg.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.17);
+
+      clankOscA.connect(bp);
+      clankOscB.connect(bp);
+      bp.connect(cg);
+      cg.connect(this.masterGain!);
+      clankOscA.start(t0);
+      clankOscB.start(t0);
+      clankOscA.stop(t0 + 0.19);
+      clankOscB.stop(t0 + 0.19);
+    });
+
+    // 3. Hydraulic shock-absorber settle & pad vibration noise burst
+    const len = Math.floor(ctx.sampleRate * 0.36);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.11));
+    }
+    const noiseSrc = ctx.createBufferSource();
+    noiseSrc.buffer = buf;
+    const noiseBp = ctx.createBiquadFilter();
+    noiseBp.type = 'bandpass';
+    noiseBp.frequency.setValueAtTime(520, now);
+    noiseBp.frequency.exponentialRampToValueAtTime(145, now + 0.32);
+    noiseBp.Q.value = 1.1;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(0.28, now + 0.015);
+    ng.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
+
+    noiseSrc.connect(noiseBp);
+    noiseBp.connect(ng);
+    ng.connect(this.masterGain);
+    noiseSrc.start(now);
+    noiseSrc.stop(now + 0.36);
+  }
+
+  /**
+   * Subtle cockpit thermal proximity warning tone when approaching the Sun's corona.
+   */
+  public playThermalWarning(critical: boolean): void {
+    if (!this.enabled || !this.ctx || !this.masterGain) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const pulses = critical ? [0, 0.14] : [0];
+    pulses.forEach((offset) => {
+      const t0 = now + offset;
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = critical ? 'sawtooth' : 'triangle';
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = critical ? 1400 : 950;
+      osc.frequency.setValueAtTime(critical ? 760 : 540, t0);
+      osc.frequency.setValueAtTime(critical ? 640 : 480, t0 + 0.055);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(critical ? 0.1 : 0.065, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.11);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.masterGain!);
+      osc.start(t0);
+      osc.stop(t0 + 0.13);
+    });
+  }
+
   public dispose(): void {
     this.enabled = false;
     if (this.ctx) {

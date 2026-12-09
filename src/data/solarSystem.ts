@@ -20,9 +20,13 @@ export interface MoonData {
   radius: number;
   orbitRadius: number;
   orbitSpeed: number;
+  /** Orbital sense around host planet (+1 = counterclockwise prograde, -1 = clockwise retrograde) */
+  orbitDirection?: 1 | -1;
+  /** Optional slight orbital eccentricity for realistic non-circular moon paths */
+  eccentricity?: number;
   inclinationDeg: number;
   initialAngle: number;
-  textureKind: 'luna' | 'rocky' | 'io' | 'europa' | 'ganymede' | 'callisto' | 'titan' | 'enceladus' | 'iapetus' | 'icy' | 'triton';
+  textureKind: 'luna' | 'rocky' | 'io' | 'europa' | 'ganymede' | 'callisto' | 'titan' | 'enceladus' | 'iapetus' | 'icy' | 'triton' | 'charon';
   irregular?: boolean;
   atmosphereColor?: string;
   /** Normalized atmospheric density (0.0 vacuum -> 1.0 dense haze) driving surface shader & sky */
@@ -43,9 +47,19 @@ export interface PlanetData {
   orbitRadius: number;
   radius: number;
   orbitSpeed: number;
+  /** Orbital sense around the central star (+1 = non-clockwise/counterclockwise prograde, -1 = clockwise retrograde) */
+  orbitDirection?: 1 | -1;
   rotationSpeed: number;
   axialTiltDeg: number;
   initialAngle: number;
+  /** Orbital eccentricity (0 = circular, 0.205 Mercury, 0.249 Pluto) */
+  eccentricity?: number;
+  /** 3D orbital inclination relative to Earth's ecliptic plane (degrees) */
+  orbitalInclinationDeg?: number;
+  /** Longitude of ascending node (degrees) orienting the 3D tilted ellipse */
+  ascendingNodeDeg?: number;
+  /** Argument of periapsis (degrees) rotating each planet's elliptical axis uniquely in its orbital plane */
+  argumentOfPeriapsisDeg?: number;
   distanceAU: string;
   summary: string;
   atmosphereColor?: string;
@@ -55,6 +69,33 @@ export interface PlanetData {
   surfaceBiome: SurfaceBiome;
   landable?: boolean;
   hasClouds?: boolean;
+  /** Normalized local dipole magnetic field strength (0 = unmagnetized, 0.55 = Earth, 1.0 = Jupiter) */
+  magneticFieldStrength?: number;
+  /** Polar aurora oval glow curtains (Earth, Jupiter, Saturn) */
+  aurora?: {
+    primaryColor: string;
+    secondaryColor: string;
+    intensity: number;
+  };
+  /** Iconic persistent atmospheric storm feature */
+  stormFeature?: 'great-red-spot' | 'north-hexagon';
+  /** Animated large-scale cyclonic storm atmospheric shader layer toggled per planet */
+  cyclonicStorms?: {
+    style: 'great-red-spot' | 'north-hexagon' | 'dark-vortex' | 'polar-vortex' | 'terran-cyclones';
+    primaryColor: string;
+    secondaryColor: string;
+    intensity: number;
+    speed: number;
+    latitudeDeg?: number;
+  };
+  /** Magnetospheric trapped-particle radiation belt torus & particle swarm */
+  radiationBelt?: {
+    name: string;
+    innerScale: number;
+    outerScale: number;
+    color: string;
+    intensity: number;
+  };
   rings?: {
     innerScale: number;
     outerScale: number;
@@ -65,6 +106,149 @@ export interface PlanetData {
   pins: SurfacePin[];
 }
 
+/** Non-linear Sol System distance calibration anchors (scene units) */
+export const SOL_SCALE_ANCHORS = {
+  EARTH_RADIUS: 760,
+  MARS_RADIUS: 1120,
+  JUPITER_RADIUS: 2420,
+  NEPTUNE_RADIUS: 5980,
+  KUIPER_INNER: 6250,
+  PLUTO_RADIUS: 6850,
+  KUIPER_OUTER: 7450,
+  TERMINATION_SHOCK: 7850,
+  HELIOPAUSE: 8800,
+} as const;
+
+export interface CometOrbitalSpec {
+  id: string;
+  name: string;
+  semiMajorAxis: number;
+  eccentricity: number;
+  inclinationDeg: number;
+  ascendingNodeDeg: number;
+  argumentOfPeriapsisDeg: number;
+  initialAngleRad: number;
+  /** Orbital sense (+1 counterclockwise prograde, -1 clockwise retrograde like 1P/Halley) */
+  orbitDirection: 1 | -1;
+  orbitalRate: number;
+  nucleusScale: number;
+  ionColorHex: string;
+  ionOuterColorHex: string;
+  dustColorHex: string;
+  dustOuterColorHex: string;
+  /** Scene distance within which sublimation flares strongly into a bright trailing particle tail */
+  innerFlareRadius: number;
+}
+
+/** Active Halley-style & highly elliptical Solar System comets spawned by SolarExplorerEngine */
+export const HALLEY_STYLE_COMET_CATALOG: CometOrbitalSpec[] = [
+  {
+    id: 'halley-1p',
+    name: '1P/Halley',
+    semiMajorAxis: 2480,
+    eccentricity: 0.78,
+    inclinationDeg: 162.3,
+    ascendingNodeDeg: 58.0,
+    argumentOfPeriapsisDeg: 111.3,
+    initialAngleRad: 0.88,
+    orbitDirection: -1,
+    orbitalRate: 0.014,
+    nucleusScale: 1.0,
+    ionColorHex: '#a5f3fc',
+    ionOuterColorHex: '#2563eb',
+    dustColorHex: '#fef3c7',
+    dustOuterColorHex: '#d97706',
+    innerFlareRadius: 2750,
+  },
+  {
+    id: 'hale-bopp',
+    name: 'C/1995 O1 Hale-Bopp',
+    semiMajorAxis: 3420,
+    eccentricity: 0.84,
+    inclinationDeg: 89.4,
+    ascendingNodeDeg: 282.5,
+    argumentOfPeriapsisDeg: 130.6,
+    initialAngleRad: -0.62,
+    orbitDirection: 1,
+    orbitalRate: 0.011,
+    nucleusScale: 1.28,
+    ionColorHex: '#bae6fd',
+    ionOuterColorHex: '#38bdf8',
+    dustColorHex: '#fde68a',
+    dustOuterColorHex: '#f59e0b',
+    innerFlareRadius: 3100,
+  },
+  {
+    id: 'tempel-tuttle',
+    name: '55P/Tempel-Tuttle',
+    semiMajorAxis: 1960,
+    eccentricity: 0.82,
+    inclinationDeg: 162.5,
+    ascendingNodeDeg: 235.3,
+    argumentOfPeriapsisDeg: 172.5,
+    initialAngleRad: 2.18,
+    orbitDirection: -1,
+    orbitalRate: 0.017,
+    nucleusScale: 0.86,
+    ionColorHex: '#c4b5fd',
+    ionOuterColorHex: '#3b82f6',
+    dustColorHex: '#fef9c3',
+    dustOuterColorHex: '#ea580c',
+    innerFlareRadius: 2450,
+  },
+];
+
+export interface KuiperBeltRegionConfig {
+  /** Inner boundary outside Neptune's orbit (SOL_SCALE_ANCHORS.NEPTUNE_RADIUS = 5980) */
+  innerRadius: number;
+  /** Outer scattered-disk boundary enclosing Pluto & Charon */
+  outerRadius: number;
+  /** Vertical half-thickness of the classical and scattered Kuiper torus */
+  verticalSpread: number;
+  /** Total number of procedurally sculpted icy rock instances */
+  icyRockCount: number;
+  /** Number of sparkling ice-crystal dust motes suspended in the Kuiper Belt */
+  frostDustCount: number;
+  /** Deterministic PRNG seed for reproducible procedural icy rock distribution */
+  seed: number;
+}
+
+export const KUIPER_BELT_REGION_CONFIG: KuiperBeltRegionConfig = {
+  innerRadius: SOL_SCALE_ANCHORS.KUIPER_INNER,
+  outerRadius: SOL_SCALE_ANCHORS.KUIPER_OUTER,
+  verticalSpread: 145,
+  icyRockCount: 1680,
+  frostDustCount: 950,
+  seed: 30501,
+};
+
+/** Maps a 3D Sol scene distance back to astronomical units (AU) along our non-linear interplanetary scale */
+export function computeSolHeliocentricAU(sceneRadius: number): number {
+  const { EARTH_RADIUS, JUPITER_RADIUS, NEPTUNE_RADIUS, PLUTO_RADIUS, TERMINATION_SHOCK, HELIOPAUSE } =
+    SOL_SCALE_ANCHORS;
+  if (sceneRadius <= EARTH_RADIUS) {
+    return (sceneRadius / EARTH_RADIUS) * 1.0;
+  }
+  if (sceneRadius <= JUPITER_RADIUS) {
+    const t = (sceneRadius - EARTH_RADIUS) / (JUPITER_RADIUS - EARTH_RADIUS);
+    return 1.0 + Math.pow(t, 1.15) * 4.2;
+  }
+  if (sceneRadius <= NEPTUNE_RADIUS) {
+    const t = (sceneRadius - JUPITER_RADIUS) / (NEPTUNE_RADIUS - JUPITER_RADIUS);
+    return 5.2 + Math.pow(t, 1.18) * 24.9;
+  }
+  if (sceneRadius <= PLUTO_RADIUS) {
+    return 30.1 + ((sceneRadius - NEPTUNE_RADIUS) / (PLUTO_RADIUS - NEPTUNE_RADIUS)) * 9.4;
+  }
+  if (sceneRadius <= TERMINATION_SHOCK) {
+    return 39.5 + ((sceneRadius - PLUTO_RADIUS) / (TERMINATION_SHOCK - PLUTO_RADIUS)) * 45.5;
+  }
+  if (sceneRadius <= HELIOPAUSE) {
+    return 85.0 + ((sceneRadius - TERMINATION_SHOCK) / (HELIOPAUSE - TERMINATION_SHOCK)) * 36.0;
+  }
+  return 121.0 + (sceneRadius - HELIOPAUSE) * 0.036;
+}
+
 export const SOLAR_BODIES: PlanetData[] = [
   {
     id: 'sun',
@@ -73,9 +257,9 @@ export const SOLAR_BODIES: PlanetData[] = [
     category: 'Yellow Dwarf Star',
     swatch: '#ffb347',
     orbitRadius: 0,
-    radius: 26,
+    radius: 36,
     orbitSpeed: 0,
-    rotationSpeed: 0.05,
+    rotationSpeed: 0.06,
     axialTiltDeg: 7.25,
     initialAngle: 0,
     distanceAU: '0.00 AU',
@@ -127,12 +311,17 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Airless cratered world',
     category: 'Terrestrial Planet',
     swatch: '#9c958c',
-    orbitRadius: 64,
-    radius: 3.4,
-    orbitSpeed: 0.055,
-    rotationSpeed: 0.08,
+    orbitRadius: 290,
+    radius: 3.2,
+    orbitSpeed: 0.048,
+    orbitDirection: 1,
+    rotationSpeed: 0.06,
     axialTiltDeg: 0.03,
     initialAngle: 0.6,
+    eccentricity: 0.205,
+    orbitalInclinationDeg: 7.0,
+    ascendingNodeDeg: 48,
+    argumentOfPeriapsisDeg: 29.1,
     distanceAU: '0.39 AU',
     atmosphericDensity: 0.0,
     surfaceBiome: 'barren',
@@ -183,12 +372,17 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Runaway greenhouse giant',
     category: 'Terrestrial Planet',
     swatch: '#e3b268',
-    orbitRadius: 98,
-    radius: 5.2,
-    orbitSpeed: 0.04,
-    rotationSpeed: -0.04,
+    orbitRadius: 510,
+    radius: 5.0,
+    orbitSpeed: 0.033,
+    orbitDirection: 1,
+    rotationSpeed: -0.045,
     axialTiltDeg: 177.3,
     initialAngle: 2.1,
+    eccentricity: 0.018,
+    orbitalInclinationDeg: 3.39,
+    ascendingNodeDeg: 76,
+    argumentOfPeriapsisDeg: 54.9,
     distanceAU: '0.72 AU',
     atmosphericDensity: 1.0,
     surfaceBiome: 'volcanic',
@@ -241,12 +435,17 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Living ocean biosphere',
     category: 'Terrestrial Planet',
     swatch: '#3b9eff',
-    orbitRadius: 140,
+    orbitRadius: 760,
     radius: 5.8,
-    orbitSpeed: 0.032,
+    orbitSpeed: 0.025,
+    orbitDirection: 1,
     rotationSpeed: 0.24,
     axialTiltDeg: 23.4,
     initialAngle: 3.6,
+    eccentricity: 0.017,
+    orbitalInclinationDeg: 0.0,
+    ascendingNodeDeg: 0,
+    argumentOfPeriapsisDeg: 114.2,
     distanceAU: '1.00 AU',
     atmosphericDensity: 0.62,
     surfaceBiome: 'terran',
@@ -256,6 +455,27 @@ export const SOLAR_BODIES: PlanetData[] = [
     atmosphereColor: '#48a8ff',
     atmosphereIntensity: 0.9,
     hasClouds: true,
+    magneticFieldStrength: 0.58,
+    aurora: {
+      primaryColor: '#34f5a8',
+      secondaryColor: '#38bdf8',
+      intensity: 0.85,
+    },
+    cyclonicStorms: {
+      style: 'terran-cyclones',
+      primaryColor: '#f1f5f9',
+      secondaryColor: '#bae6fd',
+      intensity: 0.52,
+      speed: 0.42,
+      latitudeDeg: 24,
+    },
+    radiationBelt: {
+      name: 'Van Allen Radiation Belts',
+      innerScale: 1.55,
+      outerScale: 2.75,
+      color: '#38bdf8',
+      intensity: 0.42,
+    },
     moons: [
       {
         id: 'moon',
@@ -263,9 +483,11 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Earth’s ancient basaltic companion',
         summary:
           'Tidally locked to Earth at 384,400 km, the Moon preserves a 4.5-billion-year record of early Solar System impacts, dark volcanic maria, and permanently shadowed polar craters trapping water ice.',
-        radius: 1.5,
-        orbitRadius: 14.5,
-        orbitSpeed: 0.34,
+        radius: 1.45,
+        orbitRadius: 26.5,
+        orbitSpeed: 0.28,
+        orbitDirection: 1,
+        eccentricity: 0.055,
         inclinationDeg: 5.1,
         initialAngle: 0.75,
         textureKind: 'luna',
@@ -307,6 +529,15 @@ export const SOLAR_BODIES: PlanetData[] = [
           },
           {
             id: '04',
+            title: 'Artemis Lunar Station Alpha',
+            region: 'Mare Nubium · 18.0°S 18.0°E',
+            metric: 'Geodesic Dome · 4 Habitat Wings',
+            desc: 'Permanent crewed lunar space station featuring a warm pressurized geodesic dome, four gold-foil habitat modules, a photovoltaic solar farm, deep-space relay tower, and an illuminated cyan hexagonal landing pad.',
+            lat: -18,
+            lon: 18,
+          },
+          {
+            id: '05',
             title: 'South Pole–Aitken Basin',
             region: 'Lunar Far Side · 53°S 169°W',
             metric: '2,500 km wide · 4.3B yrs old',
@@ -370,12 +601,17 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Rust-iron canyon world',
     category: 'Terrestrial Planet',
     swatch: '#d96b43',
-    orbitRadius: 184,
-    radius: 4.3,
-    orbitSpeed: 0.025,
+    orbitRadius: 1120,
+    radius: 4.2,
+    orbitSpeed: 0.019,
+    orbitDirection: 1,
     rotationSpeed: 0.22,
     axialTiltDeg: 25.2,
     initialAngle: 5.0,
+    eccentricity: 0.093,
+    orbitalInclinationDeg: 1.85,
+    ascendingNodeDeg: 49,
+    argumentOfPeriapsisDeg: 286.5,
     distanceAU: '1.52 AU',
     atmosphericDensity: 0.24,
     surfaceBiome: 'desert',
@@ -391,9 +627,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Doomed inner Martian moon',
         summary:
           'Orbiting just 6,000 km above Mars—faster than Mars rotates—rubble-pile Phobos rises in the west and spirals slowly inward toward eventual tidal breakup.',
-        radius: 0.52,
-        orbitRadius: 7.6,
-        orbitSpeed: 0.76,
+        radius: 0.5,
+        orbitRadius: 12.5,
+        orbitSpeed: 0.68,
+        orbitDirection: 1,
         inclinationDeg: 1.4,
         initialAngle: 1.15,
         textureKind: 'rocky',
@@ -433,9 +670,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Smooth dust-draped outer moon',
         summary:
           'Mars’s smaller, smoother outer moon is blanketed in fine regolith that softens its crater rims as it slowly drifts away from the Red Planet.',
-        radius: 0.38,
-        orbitRadius: 10.8,
-        orbitSpeed: 0.42,
+        radius: 0.36,
+        orbitRadius: 18.5,
+        orbitSpeed: 0.38,
+        orbitDirection: 1,
         inclinationDeg: 2.0,
         initialAngle: 4.05,
         textureKind: 'rocky',
@@ -497,6 +735,67 @@ export const SOLAR_BODIES: PlanetData[] = [
         lat: 70,
         lon: 5,
       },
+      {
+        id: '04',
+        title: 'Jezero Crater River Delta',
+        region: 'Isidis Planitia Rim · 18.4°N 77.5°E',
+        metric: '45 km paleolake · 3.5B yrs',
+        desc: 'An ancient fan-shaped river delta rich in clay minerals and carbonates where Perseverance searches for preserved microbial biosignatures.',
+        lat: 18,
+        lon: 78,
+      },
+    ],
+  },
+  {
+    id: 'ceres',
+    name: 'Ceres',
+    subtitle: 'Cryovolcanic asteroid belt dwarf planet',
+    category: 'Dwarf Planet',
+    swatch: '#9ca3af',
+    orbitRadius: 1620,
+    radius: 2.3,
+    orbitSpeed: 0.014,
+    orbitDirection: 1,
+    rotationSpeed: 0.34,
+    axialTiltDeg: 4.0,
+    initialAngle: 2.45,
+    eccentricity: 0.076,
+    orbitalInclinationDeg: 10.6,
+    ascendingNodeDeg: 80,
+    argumentOfPeriapsisDeg: 73.6,
+    distanceAU: '2.77 AU',
+    atmosphericDensity: 0.0,
+    surfaceBiome: 'barren',
+    landable: true,
+    summary:
+      'The largest body in the Main Asteroid Belt holds a third of the belt’s mass—an icy-rocky dwarf world hiding subsurface brines that erupt as gleaming white carbonate salt domes inside Occator Crater.',
+    stats: [
+      ['Orbit Distance', '2.77 AU (414M km)'],
+      ['Diameter', '939 km'],
+      ['Surface Gravity', '0.28 m/s² (0.029 g)'],
+      ['Orbital Period', '4.60 years'],
+      ['Inclination', '10.6° to ecliptic'],
+      ['Mean Temp', '−105 °C'],
+    ],
+    pins: [
+      {
+        id: '01',
+        title: 'Occator Crater & Cerealia Facula',
+        region: 'Northern Highlands · 19.8°N 239°E',
+        metric: '92 km wide · sodium carbonate salts',
+        desc: 'Dazzling white brine-salt deposits left behind as salty cryomagma bubbled up from a deep underground reservoir after an impact.',
+        lat: 20,
+        lon: -32,
+      },
+      {
+        id: '02',
+        title: 'Ahuna Mons Ice Volcano',
+        region: 'Southern Hemisphere · 10°S',
+        metric: '4.0 km tall cryovolcanic dome',
+        desc: 'A solitary steep-sided mountain extruded slowly from frozen mud and salt-rich ice over the last 200 million years.',
+        lat: -12,
+        lon: 42,
+      },
     ],
   },
   {
@@ -505,19 +804,46 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Colossal storm-banded giant',
     category: 'Gas Giant',
     swatch: '#d6a374',
-    orbitRadius: 268,
+    orbitRadius: 2420,
     radius: 13.5,
-    orbitSpeed: 0.015,
-    rotationSpeed: 0.42,
+    orbitSpeed: 0.0095,
+    orbitDirection: 1,
+    rotationSpeed: 0.44,
     axialTiltDeg: 3.1,
     initialAngle: 1.15,
+    eccentricity: 0.049,
+    orbitalInclinationDeg: 1.31,
+    ascendingNodeDeg: 100,
+    argumentOfPeriapsisDeg: 273.9,
     distanceAU: '5.20 AU',
     atmosphericDensity: 1.0,
     surfaceBiome: 'desert',
     summary:
-      'More than twice as massive as all other planets combined, Jupiter spins in under 10 hours—stretching ammonia clouds into fierce counter-flowing jet streams and the centuries-old Great Red Spot.',
+      'More than twice as massive as all other planets combined, Jupiter spins in under 10 hours—stretching ammonia clouds into fierce counter-flowing jet streams, polar X-ray aurorae, and the centuries-old Great Red Spot.',
     atmosphereColor: '#e5b382',
     atmosphereIntensity: 0.48,
+    magneticFieldStrength: 1.0,
+    aurora: {
+      primaryColor: '#818cf8',
+      secondaryColor: '#e879f9',
+      intensity: 0.95,
+    },
+    stormFeature: 'great-red-spot',
+    cyclonicStorms: {
+      style: 'great-red-spot',
+      primaryColor: '#d95b38',
+      secondaryColor: '#f6d1a4',
+      intensity: 0.88,
+      speed: 0.65,
+      latitudeDeg: -22,
+    },
+    radiationBelt: {
+      name: 'Jovian Radiation Torus',
+      innerScale: 1.48,
+      outerScale: 3.05,
+      color: '#a855f7',
+      intensity: 0.72,
+    },
     rings: {
       innerScale: 1.24,
       outerScale: 1.54,
@@ -530,9 +856,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Hyper-volcanic sulfur world',
         summary:
           'Kneaded relentlessly by Jupiter’s immense tidal gravity, Io is the most volcanically active world in the Solar System with over 400 active volcanoes erupting sulfur plumes 300 km high.',
-        radius: 1.18,
-        orbitRadius: 23.4,
-        orbitSpeed: 0.56,
+        radius: 1.15,
+        orbitRadius: 38.0,
+        orbitSpeed: 0.52,
+        orbitDirection: 1,
         inclinationDeg: 0.5,
         initialAngle: 0.4,
         textureKind: 'io',
@@ -574,9 +901,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Fractured ocean ice moon',
         summary:
           'Beneath Europa’s smooth, reddish-streaked water-ice shell lies a salty global subsurface ocean holding twice as much liquid water as all of Earth’s oceans combined.',
-        radius: 1.0,
-        orbitRadius: 28.6,
-        orbitSpeed: 0.4,
+        radius: 0.98,
+        orbitRadius: 48.0,
+        orbitSpeed: 0.36,
+        orbitDirection: 1,
         inclinationDeg: 0.9,
         initialAngle: 2.1,
         textureKind: 'europa',
@@ -618,9 +946,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Largest moon in the Solar System',
         summary:
           'Larger than the planet Mercury, Ganymede is the only moon known to generate its own intrinsic dipole magnetic field, creating glowing oxygen auroral ovals near its poles.',
-        radius: 1.58,
-        orbitRadius: 35.0,
-        orbitSpeed: 0.27,
+        radius: 1.54,
+        orbitRadius: 60.0,
+        orbitSpeed: 0.24,
+        orbitDirection: 1,
         inclinationDeg: 0.6,
         initialAngle: 3.9,
         textureKind: 'ganymede',
@@ -660,9 +989,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Ancient crater-saturated ice giant moon',
         summary:
           'Orbiting outside Jupiter’s harshest radiation belts, dark ancient Callisto carries the oldest, most heavily cratered icy surface in the Solar System.',
-        radius: 1.4,
-        orbitRadius: 42.4,
-        orbitSpeed: 0.18,
+        radius: 1.38,
+        orbitRadius: 74.0,
+        orbitSpeed: 0.16,
+        orbitDirection: 1,
         inclinationDeg: 1.2,
         initialAngle: 5.3,
         textureKind: 'callisto',
@@ -732,19 +1062,46 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Ringed golden gas giant',
     category: 'Gas Giant',
     swatch: '#e8cf94',
-    orbitRadius: 356,
+    orbitRadius: 3480,
     radius: 11.2,
-    orbitSpeed: 0.011,
-    rotationSpeed: 0.38,
+    orbitSpeed: 0.0068,
+    orbitDirection: 1,
+    rotationSpeed: 0.39,
     axialTiltDeg: 26.7,
     initialAngle: 2.85,
+    eccentricity: 0.056,
+    orbitalInclinationDeg: 2.49,
+    ascendingNodeDeg: 113,
+    argumentOfPeriapsisDeg: 339.4,
     distanceAU: '9.58 AU',
     atmosphericDensity: 1.0,
     surfaceBiome: 'desert',
     summary:
-      'Adorned by the Solar System’s most dazzling ring system—billions of glistening water-ice particles spanning 282,000 kilometers yet often just ten meters thick.',
+      'Adorned by the Solar System’s most dazzling ring system—billions of glistening water-ice particles spanning 282,000 kilometers yet often just ten meters thick—and crowned by a six-sided polar jet stream.',
     atmosphereColor: '#edd7a4',
     atmosphereIntensity: 0.44,
+    magneticFieldStrength: 0.64,
+    aurora: {
+      primaryColor: '#60a5fa',
+      secondaryColor: '#c084fc',
+      intensity: 0.78,
+    },
+    stormFeature: 'north-hexagon',
+    cyclonicStorms: {
+      style: 'north-hexagon',
+      primaryColor: '#f5d896',
+      secondaryColor: '#67b8d6',
+      intensity: 0.82,
+      speed: 0.56,
+      latitudeDeg: 78,
+    },
+    radiationBelt: {
+      name: 'Kronian Radiation Ring',
+      innerScale: 1.65,
+      outerScale: 2.65,
+      color: '#93c5fd',
+      intensity: 0.36,
+    },
     rings: {
       innerScale: 1.28,
       outerScale: 2.42,
@@ -758,8 +1115,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Orbiting just beyond Saturn’s A Ring, tiny icy Mimas sculpts the 4,800 km Cassini Division through orbital resonance and bears the colossal 130 km Herschel impact basin.',
         radius: 0.54,
-        orbitRadius: 28.5,
-        orbitSpeed: 0.72,
+        orbitRadius: 41.0,
+        orbitSpeed: 0.66,
+        orbitDirection: 1,
         inclinationDeg: 1.5,
         initialAngle: 5.2,
         textureKind: 'icy',
@@ -800,8 +1158,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Reflecting nearly 100% of sunlight off fresh snow, tiny Enceladus blasts supersonic jets of salty ocean water and organic molecules straight into Saturn’s E Ring.',
         radius: 0.64,
-        orbitRadius: 32.0,
-        orbitSpeed: 0.56,
+        orbitRadius: 48.0,
+        orbitSpeed: 0.52,
+        orbitDirection: 1,
         inclinationDeg: 0.4,
         initialAngle: 0.85,
         textureKind: 'enceladus',
@@ -844,8 +1203,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Saturn’s second-largest moon is a heavily cratered ball of dirty water ice scarred by bright tectonic fracture cliffs gleaming across its trailing hemisphere.',
         radius: 0.92,
-        orbitRadius: 37.4,
-        orbitSpeed: 0.38,
+        orbitRadius: 57.0,
+        orbitSpeed: 0.35,
+        orbitDirection: 1,
         inclinationDeg: 0.6,
         initialAngle: 2.7,
         textureKind: 'icy',
@@ -876,9 +1236,10 @@ export const SOLAR_BODIES: PlanetData[] = [
         subtitle: 'Golden hazy world of methane seas',
         summary:
           'The only moon with a dense nitrogen atmosphere and liquid surface seas, Titan features freezing methane rivers, vast organic sand dunes, and a thick amber photochemical haze.',
-        radius: 1.65,
-        orbitRadius: 44.6,
-        orbitSpeed: 0.24,
+        radius: 1.62,
+        orbitRadius: 69.0,
+        orbitSpeed: 0.22,
+        orbitDirection: 1,
         inclinationDeg: 0.5,
         initialAngle: 4.5,
         textureKind: 'titan',
@@ -922,8 +1283,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Split starkly between a soot-dark leading face and snow-bright trailing face, Iapetus is girdled along its equator by a towering 20 km mountain ridge.',
         radius: 0.85,
-        orbitRadius: 53.2,
-        orbitSpeed: 0.14,
+        orbitRadius: 84.0,
+        orbitSpeed: 0.13,
+        orbitDirection: 1,
         inclinationDeg: 15.5,
         initialAngle: 1.9,
         textureKind: 'iapetus',
@@ -992,12 +1354,17 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Sideways glacier ice giant',
     category: 'Ice Giant',
     swatch: '#7ee0ea',
-    orbitRadius: 438,
+    orbitRadius: 4720,
     radius: 8.2,
-    orbitSpeed: 0.008,
-    rotationSpeed: -0.26,
+    orbitSpeed: 0.0046,
+    orbitDirection: 1,
+    rotationSpeed: -0.28,
     axialTiltDeg: 97.8,
     initialAngle: 4.4,
+    eccentricity: 0.046,
+    orbitalInclinationDeg: 0.77,
+    ascendingNodeDeg: 74,
+    argumentOfPeriapsisDeg: 96.9,
     distanceAU: '19.2 AU',
     atmosphericDensity: 1.0,
     surfaceBiome: 'icy',
@@ -1005,6 +1372,27 @@ export const SOLAR_BODIES: PlanetData[] = [
       'Tilted 97.8 degrees onto its side, Uranus rolls around the Sun on its equator, giving each pole 42 years of continuous sunlight followed by 42 years of dark winter.',
     atmosphereColor: '#8be8f2',
     atmosphereIntensity: 0.65,
+    magneticFieldStrength: 0.36,
+    aurora: {
+      primaryColor: '#67e8f9',
+      secondaryColor: '#a5b4fc',
+      intensity: 0.52,
+    },
+    cyclonicStorms: {
+      style: 'polar-vortex',
+      primaryColor: '#67e8f9',
+      secondaryColor: '#e0f7ff',
+      intensity: 0.72,
+      speed: 0.46,
+      latitudeDeg: 68,
+    },
+    radiationBelt: {
+      name: 'Uranian Tilted Radiation Belt',
+      innerScale: 1.48,
+      outerScale: 2.85,
+      color: '#67e8f9',
+      intensity: 0.58,
+    },
     rings: {
       innerScale: 1.36,
       outerScale: 2.02,
@@ -1018,8 +1406,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Orbiting vertically inside Uranus’s sideways equatorial plane, small icy Miranda boasts patchwork tectonic coronae and Verona Rupes—the tallest sheer cliff in the Solar System.',
         radius: 0.52,
-        orbitRadius: 18.6,
-        orbitSpeed: 0.64,
+        orbitRadius: 28.0,
+        orbitSpeed: 0.6,
+        orbitDirection: 1,
         inclinationDeg: 4.2,
         initialAngle: 0.55,
         textureKind: 'icy',
@@ -1051,8 +1440,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'The brightest and most geologically resurfaced moon of Uranus, Ariel is laced with smooth cryovolcanic plains and sweeping fault-bounded rift valleys.',
         radius: 0.78,
-        orbitRadius: 22.2,
-        orbitSpeed: 0.48,
+        orbitRadius: 34.0,
+        orbitSpeed: 0.45,
+        orbitDirection: 1,
         inclinationDeg: 0.3,
         initialAngle: 1.75,
         textureKind: 'enceladus',
@@ -1084,8 +1474,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'The darkest of Uranus’s major moons, Umbriel preserves an ancient heavily cratered crust coated in radiation-darkened organic frost, punctuated by a single mysterious bright crater.',
         radius: 0.78,
-        orbitRadius: 26.0,
-        orbitSpeed: 0.38,
+        orbitRadius: 40.0,
+        orbitSpeed: 0.35,
+        orbitDirection: 1,
         inclinationDeg: 0.4,
         initialAngle: 3.35,
         textureKind: 'callisto',
@@ -1117,8 +1508,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Uranus’s largest moon is half water ice and half rocky silicate, crisscrossed by 1,500 km fault canyons carved when its freezing interior expanded.',
         radius: 1.0,
-        orbitRadius: 30.4,
-        orbitSpeed: 0.29,
+        orbitRadius: 47.0,
+        orbitSpeed: 0.26,
+        orbitDirection: 1,
         inclinationDeg: 0.6,
         initialAngle: 2.45,
         textureKind: 'icy',
@@ -1150,8 +1542,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Dark, reddish-tinted Oberon marks the outer frontier of Uranus’s sideways moon system, dotted with craters floored by mysterious dark carbonaceous ice.',
         radius: 0.94,
-        orbitRadius: 35.2,
-        orbitSpeed: 0.21,
+        orbitRadius: 55.0,
+        orbitSpeed: 0.19,
+        orbitDirection: 1,
         inclinationDeg: 0.8,
         initialAngle: 4.6,
         textureKind: 'rocky',
@@ -1221,12 +1614,17 @@ export const SOLAR_BODIES: PlanetData[] = [
     subtitle: 'Supersonic cobalt ice giant',
     category: 'Ice Giant',
     swatch: '#3a75ff',
-    orbitRadius: 516,
+    orbitRadius: 5980,
     radius: 8.0,
-    orbitSpeed: 0.006,
-    rotationSpeed: 0.28,
+    orbitSpeed: 0.0034,
+    orbitDirection: 1,
+    rotationSpeed: 0.29,
     axialTiltDeg: 28.3,
     initialAngle: 0.18,
+    eccentricity: 0.014,
+    orbitalInclinationDeg: 1.77,
+    ascendingNodeDeg: 131,
+    argumentOfPeriapsisDeg: 276.3,
     distanceAU: '30.1 AU',
     atmosphericDensity: 1.0,
     surfaceBiome: 'icy',
@@ -1234,6 +1632,27 @@ export const SOLAR_BODIES: PlanetData[] = [
       'Orbiting thirty times farther from the Sun than Earth, deep-azure Neptune radiates over twice the heat it receives, powering 2,100 km/h supersonic winds and bright methane cirrus clouds.',
     atmosphereColor: '#4a85ff',
     atmosphereIntensity: 0.72,
+    magneticFieldStrength: 0.34,
+    aurora: {
+      primaryColor: '#38bdf8',
+      secondaryColor: '#818cf8',
+      intensity: 0.48,
+    },
+    cyclonicStorms: {
+      style: 'dark-vortex',
+      primaryColor: '#1d3c9c',
+      secondaryColor: '#e0f2fe',
+      intensity: 0.84,
+      speed: 0.74,
+      latitudeDeg: -20,
+    },
+    radiationBelt: {
+      name: 'Neptunian Magnetospheric Belt',
+      innerScale: 1.5,
+      outerScale: 2.95,
+      color: '#60a5fa',
+      intensity: 0.62,
+    },
     rings: {
       innerScale: 1.34,
       outerScale: 1.82,
@@ -1247,8 +1666,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Hovering just outside Neptune’s faint sapphire rings, dark polyhedral Proteus is nearly as big as an irregular moon can grow before gravity pulls it round.',
         radius: 0.48,
-        orbitRadius: 16.8,
-        orbitSpeed: 0.55,
+        orbitRadius: 25.0,
+        orbitSpeed: 0.52,
+        orbitDirection: 1,
         inclinationDeg: 0.6,
         initialAngle: 1.4,
         textureKind: 'rocky',
@@ -1281,8 +1701,9 @@ export const SOLAR_BODIES: PlanetData[] = [
         summary:
           'Orbiting backward around Neptune, freezing nitrogen-frosted Triton is a captured Kuiper Belt dwarf world with active dark nitrogen geysers and wrinkled cantaloupe terrain.',
         radius: 1.22,
-        orbitRadius: 23.8,
-        orbitSpeed: -0.28,
+        orbitRadius: 37.0,
+        orbitSpeed: 0.28,
+        orbitDirection: -1,
         inclinationDeg: 23.0,
         initialAngle: 3.7,
         textureKind: 'triton',
@@ -1356,4 +1777,153 @@ export const SOLAR_BODIES: PlanetData[] = [
       },
     ],
   },
+  {
+    id: 'pluto',
+    name: 'Pluto',
+    subtitle: 'Heart-glacier Kuiper dwarf world',
+    category: 'Dwarf Planet',
+    swatch: '#d6bfa8',
+    orbitRadius: 6850,
+    radius: 2.7,
+    orbitSpeed: 0.0028,
+    orbitDirection: -1,
+    rotationSpeed: -0.11,
+    axialTiltDeg: 122.5,
+    initialAngle: 1.95,
+    eccentricity: 0.249,
+    orbitalInclinationDeg: 17.16,
+    ascendingNodeDeg: 110,
+    argumentOfPeriapsisDeg: 113.8,
+    distanceAU: '39.5 AU',
+    atmosphericDensity: 0.08,
+    surfaceBiome: 'icy',
+    landable: true,
+    atmosphereColor: '#7dd3fc',
+    atmosphereIntensity: 0.55,
+    summary:
+      'Orbiting on a steeply tilted, eccentric retrograde Kuiper Belt trajectory, Pluto forms a binary dance with Charon and showcases vast convecting nitrogen glaciers and towering water-ice mountains.',
+    moons: [
+      {
+        id: 'charon',
+        name: 'Charon',
+        subtitle: 'Pluto’s mutually locked binary partner',
+        summary:
+          'Half as wide as Pluto itself, gray water-ice Charon and Pluto keep the same face locked toward each other permanently, crowned by Charon’s rust-red polar Mordor Macula.',
+        radius: 1.3,
+        orbitRadius: 17.5,
+        orbitSpeed: 0.24,
+        orbitDirection: -1,
+        inclinationDeg: 0.2,
+        initialAngle: 0.9,
+        textureKind: 'charon',
+        inEquatorialPlane: true,
+        atmosphericDensity: 0.0,
+        surfaceBiome: 'icy',
+        stats: [
+          ['Separation', '19,591 km'],
+          ['Diameter', '1,212 km'],
+          ['Gravity', '0.288 m/s²'],
+          ['Orbital Period', '6.39 days (locked)'],
+          ['North Pole', 'Mordor Macula tholins'],
+          ['Mean Temp', '−220 °C'],
+        ],
+        pins: [
+          {
+            id: '01',
+            title: 'Mordor Macula Polar Cap',
+            region: 'North Pole · 72°N',
+            metric: '475 km crimson tholin basin',
+            desc: 'Escaping methane gas from Pluto freezes onto Charon’s freezing pole and cooks under ultraviolet starlight into dark reddish hydrocarbons.',
+            lat: 68,
+            lon: 14,
+          },
+          {
+            id: '02',
+            title: 'Serenity Chasma Rift',
+            region: 'Equatorial Belt · 12°N',
+            metric: '1,800 km long · 9 km deep',
+            desc: 'A colossal canyon belt torn open across Charon’s equator when its ancient subsurface ocean froze and expanded.',
+            lat: 12,
+            lon: -24,
+          },
+        ],
+      },
+    ],
+    stats: [
+      ['Orbit Distance', '39.5 AU (29.7–49.3 AU)'],
+      ['Diameter', '2,377 km'],
+      ['Orbit Tilt', '17.16° · e = 0.249'],
+      ['Rotation', '6.39 d (Retrograde)'],
+      ['Moons', '5 (Charon binary)'],
+      ['Surface Temp', '−229 °C (44 K)'],
+    ],
+    pins: [
+      {
+        id: '01',
+        title: 'Sputnik Planitia Nitrogen Heart',
+        region: 'Tombaugh Regio · 25°N 175°E',
+        metric: '1,000 km convecting ice basin',
+        desc: 'A dazzling bright heart-shaped sea of slowly overturning solid nitrogen glacier polygons bordered by 3,500 m water-ice peaks.',
+        lat: 22,
+        lon: 18,
+      },
+      {
+        id: '02',
+        title: 'Cthulhu Macula Dark Tholins',
+        region: 'Equatorial Belt · 8°S',
+        metric: '3,000 km crimson expanse',
+        desc: 'Ancient cratered highlands draped in dark reddish-brown organic tholin soot synthesized in Pluto’s tenuous blue nitrogen haze.',
+        lat: -10,
+        lon: -38,
+      },
+      {
+        id: '03',
+        title: 'Wright Mons Cryovolcano',
+        region: 'Southern Ice Highlands · 21°S',
+        metric: '4 km tall · 150 km wide',
+        desc: 'A massive hummocky ice-volcano edifice with a deep central depression formed by repeated eruptions of cold water-ammonia slush.',
+        lat: -24,
+        lon: 28,
+      },
+    ],
+  },
 ];
+
+/** Canonical lookup for Sol System dwarf worlds (Ceres, Pluto, and binary partner Charon) */
+export const DWARF_WORLD_IDS = ['ceres', 'pluto', 'charon'] as const;
+
+export function getDwarfWorlds(): Array<{
+  id: string;
+  name: string;
+  kind: 'dwarf-planet' | 'binary-dwarf-moon';
+  hostPlanetId?: string;
+  data: PlanetData | MoonData;
+}> {
+  const result: Array<{
+    id: string;
+    name: string;
+    kind: 'dwarf-planet' | 'binary-dwarf-moon';
+    hostPlanetId?: string;
+    data: PlanetData | MoonData;
+  }> = [];
+  for (const body of SOLAR_BODIES) {
+    if (body.id === 'ceres' || body.id === 'pluto') {
+      result.push({ id: body.id, name: body.name, kind: 'dwarf-planet', data: body });
+      if (body.moons) {
+        for (const moon of body.moons) {
+          if (moon.id === 'charon') {
+            result.push({
+              id: moon.id,
+              name: moon.name,
+              kind: 'binary-dwarf-moon',
+              hostPlanetId: body.id,
+              data: moon,
+            });
+          }
+        }
+      }
+    }
+  }
+  return result;
+}
+

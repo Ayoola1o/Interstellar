@@ -58,9 +58,9 @@ export interface DeepSpaceBoundaryMarker {
 }
 
 export const DEEP_SPACE_BOUNDARIES = {
-  TERMINATION_SHOCK_RADIUS: 595,
-  HELIOPAUSE_RADIUS: 668,
-  INTERSTELLAR_MAX_RADIUS: 1320,
+  TERMINATION_SHOCK_RADIUS: 7850,
+  HELIOPAUSE_RADIUS: 8800,
+  INTERSTELLAR_MAX_RADIUS: 12400,
 } as const;
 
 export const HELIOPAUSE_MARKER: DeepSpaceBoundaryMarker = {
@@ -158,9 +158,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Solar Corona',
     speedKms: '192 km/s (692,000 km/h)',
     swatch: '#fb923c',
-    sceneRadius: 43,
+    sceneRadius: 118,
     sceneAngle: 1.9,
-    sceneElevation: 6,
+    sceneElevation: 12,
     probeKind: 'solar',
     summary:
       'The fastest spacecraft ever built, shielded behind an 11.4 cm carbon-composite heat plate as it dives directly through the Sun’s outer corona to trace the origin of solar wind pulses.',
@@ -181,9 +181,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Sun-Earth L2 Halo',
     speedKms: '29.8 km/s',
     swatch: '#e879f9',
-    sceneRadius: 158,
+    sceneRadius: 815,
     sceneAngle: 3.68,
-    sceneElevation: 4,
+    sceneElevation: 8,
     probeKind: 'telescope',
     summary:
       'Humanity’s flagship infrared observatory orbiting Sun-Earth L2, protected by a five-layer tennis-court-sized Kapton sunshield maintaining instruments below −233 °C.',
@@ -204,9 +204,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Main Asteroid Belt',
     speedKms: '21.4 km/s',
     swatch: '#94a3b8',
-    sceneRadius: 224,
+    sceneRadius: 1710,
     sceneAngle: 2.35,
-    sceneElevation: 8,
+    sceneElevation: 18,
     probeKind: 'orbiter',
     summary:
       'Solar-electric ion-propulsion spacecraft cruising through the Main Asteroid Belt toward 16 Psyche—a metal-rich asteroid thought to be the exposed iron-nickel core of a shattered protoplanet.',
@@ -227,9 +227,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Jovian System',
     speedKms: '13.1 km/s',
     swatch: '#f59e0b',
-    sceneRadius: 294,
+    sceneRadius: 2560,
     sceneAngle: 1.32,
-    sceneElevation: 16,
+    sceneElevation: 28,
     probeKind: 'orbiter',
     summary:
       'Deep-space explorers at Jupiter: Juno loops pole-to-pole beneath the intense radiation belts peering into Jupiter’s metallic hydrogen core, while Europa Clipper heads for icy Europa’s ocean.',
@@ -250,9 +250,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Outer Kuiper Belt',
     speedKms: '13.6 km/s',
     swatch: '#38bdf8',
-    sceneRadius: 562,
+    sceneRadius: 7220,
     sceneAngle: 5.55,
-    sceneElevation: 18,
+    sceneElevation: 42,
     probeKind: 'interstellar',
     summary:
       'Revealed nitrogen glaciers on Pluto and the contact-binary world Arrokoth. Now racing through the outer Kuiper Belt, measuring interstellar dust and solar wind slowdown ahead of the Termination Shock.',
@@ -273,9 +273,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Outer Heliosheath (Tailward)',
     speedKms: '11.8 km/s',
     swatch: '#cbd5e1',
-    sceneRadius: 642,
+    sceneRadius: 8250,
     sceneAngle: 3.15,
-    sceneElevation: -22,
+    sceneElevation: -58,
     probeKind: 'interstellar',
     summary:
       'First spacecraft to traverse the Asteroid Belt and fly past Jupiter (1973). Carrying the famous gold-anodized Pioneer Plaque, it drifted silent after its final telemetry pulse in January 2003.',
@@ -296,9 +296,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Interstellar Medium',
     speedKms: '15.3 km/s',
     swatch: '#22d3ee',
-    sceneRadius: 688,
+    sceneRadius: 9350,
     sceneAngle: 4.95,
-    sceneElevation: -38,
+    sceneElevation: -96,
     probeKind: 'interstellar',
     summary:
       'The only spacecraft ever to visit all four giant planets—Jupiter, Saturn, Uranus, and Neptune. Crossed the Heliopause on November 5, 2018 at 119 AU into interstellar space.',
@@ -319,9 +319,9 @@ export const DEEP_SPACE_PROBES: DeepSpaceProbeData[] = [
     region: 'Interstellar Space',
     speedKms: '16.9 km/s',
     swatch: '#facc15',
-    sceneRadius: 724,
+    sceneRadius: 10150,
     sceneAngle: 0.72,
-    sceneElevation: 42,
+    sceneElevation: 112,
     probeKind: 'interstellar',
     summary:
       'Humanity’s farthest emissary—officially passing 1 full light-day from Earth in November 2026! Entered interstellar space across the Heliopause on August 25, 2012 at 121 AU and still sends plasma readings home.',
